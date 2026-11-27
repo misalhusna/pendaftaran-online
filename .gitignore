@@ -1,0 +1,6 @@
+private.sqlite3*
+*.sqlite3*
+.env
+__pycache__/
+.venv/
+*.xlsx
