@@ -1,4 +1,4 @@
-# Pendaftaran Online — MIS Al-Husna (V2.2)
+# Pendaftaran Online — RA dan Madrasah (V2.2)
 
 Upload seluruh file ke root GitHub Pages. **Mode demo**: tanpa login/database nyata; data dan file dokumen hanya ada di memori tab dan hilang saat halaman dimuat ulang. Gunakan data fiktif saja.
 
