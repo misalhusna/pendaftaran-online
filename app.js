@@ -274,12 +274,24 @@ async function importFromInput(input) {
 }
 
 /* ---------------- Halaman: admin ---------------- */
+let adminMenu='dashboard', adminRows=[];
+const adminMenus=[['dashboard','Dashboard'],['all','Seluruh pendaftaran'],['Dikirim','Menunggu verifikasi'],['Terverifikasi','Terverifikasi'],['Perlu perbaikan','Perlu perbaikan'],['Draf','Draf pendaftaran']];
+function adminShell(content){
+ return '<div class="admin-layout"><aside class="admin-sidebar"><small>ADMINISTRATOR</small><h2>MIS Al-Husna</h2><nav>'+adminMenus.map(([key,label])=>'<button type="button" data-menu="'+esc(key)+'" class="'+(adminMenu===key?'active':'')+'">'+esc(label)+(key==='dashboard'?'':' <span>'+adminRows.filter(r=>key==='all'||r.status===key).length+'</span>')+'</button>').join('')+'</nav></aside><div class="admin-content">'+notice+content+'</div></div>';
+}
+function bindAdminNav(){app.querySelectorAll('[data-menu]').forEach(b=>b.onclick=()=>{adminMenu=b.dataset.menu;adminHome();});}
 async function adminHome(){
  role='admin'; app.innerHTML=notice+'<p>Memuat data...</p>';
- try{const rows=await checked(db.from('applications').select('id,biodata,status').neq('status','Draf').order('created_at',{ascending:false}));
- app.innerHTML=notice+'<h1>Dashboard administrator</h1><p>Total: '+rows.length+' | Menunggu: '+rows.filter(r=>r.status==='Dikirim').length+' | Terverifikasi: '+rows.filter(r=>r.status==='Terverifikasi').length+'</p><section><h2>Daftar pendaftar</h2>'+rows.map(r=>'<p>'+esc(r.biodata.nama)+' — '+esc(r.biodata.kelas)+' — '+esc(r.status)+' <button data-review="'+esc(r.id)+'">Periksa biodata</button></p>').join('')+'</section>';
- app.querySelectorAll('[data-review]').forEach(b=>b.onclick=async()=>{try{await loadApplication(b.dataset.review);adminReview();}catch(e){alert(e.message);}});
- }catch(e){app.textContent=e.message;}
+ try{adminRows=await checked(db.from('applications').select('id,biodata,status,created_at').order('created_at',{ascending:false}));renderAdminList();}catch(e){app.textContent=e.message;}
+}
+function renderAdminList(){
+ const label=adminMenus.find(m=>m[0]===adminMenu)?.[1]||'Dashboard';
+ const rows=adminRows.filter(r=>['all','dashboard'].includes(adminMenu)||r.status===adminMenu);
+ const stats=adminMenu==='dashboard'?'<div class="admin-stats">'+adminMenus.slice(1).map(([key,title])=>'<button type="button" data-menu="'+esc(key)+'"><small>'+esc(title)+'</small><strong>'+adminRows.filter(r=>key==='all'||r.status===key).length+'</strong></button>').join('')+'</div>':'';
+ app.innerHTML=adminShell('<h1>'+esc(label)+'</h1>'+stats+'<section><h2>Data pendaftaran</h2><div class="admin-filters"><input id="admin-search" placeholder="Cari nama siswa" aria-label="Cari nama siswa"><select id="admin-class" aria-label="Filter kelas"><option value="">Semua kelas</option>'+OPT.kelas.map(k=>'<option>'+esc(k)+'</option>').join('')+'</select></div><div class="admin-table"><table><thead><tr><th>Nama siswa</th><th>Kelas</th><th>Tanggal</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="admin-rows"></tbody></table></div></section>');
+ bindAdminNav();
+ function draw(){const q=document.querySelector('#admin-search').value.toLowerCase(),k=document.querySelector('#admin-class').value;const filtered=rows.filter(r=>String(r.biodata.nama||'').toLowerCase().includes(q)&&(!k||r.biodata.kelas===k));document.querySelector('#admin-rows').innerHTML=filtered.map(r=>'<tr><td>'+esc(r.biodata.nama||'Belum diisi')+'</td><td>'+esc(r.biodata.kelas||'—')+'</td><td>'+esc(new Date(r.created_at).toLocaleDateString('id-ID'))+'</td><td>'+badge(r.status)+'</td><td><button type="button" data-review="'+esc(r.id)+'">Periksa</button></td></tr>').join('')||'<tr><td colspan="5">Belum ada data yang sesuai.</td></tr>';app.querySelectorAll('[data-review]').forEach(b=>b.onclick=async()=>{try{await loadApplication(b.dataset.review);adminReview();}catch(e){alert(e.message);}});}
+ document.querySelector('#admin-search').oninput=draw;document.querySelector('#admin-class').onchange=draw;draw();
 }
 function reviewValue(f, v) {
   if (isDateField(f)) return dateText(v) || '—';
@@ -293,7 +305,7 @@ function adminReview() {
       if (copied && f.key.startsWith('wali_') && f.key !== 'wali_pilihan') return !isEmpty(f, r[f.key]);
       return !f.show || f.show(data);
     }).map(f => `<div class="${f.wide ? 'wide' : ''}"><small class="nocaps">${esc(f.label)}</small><p>${esc(reviewValue(f, r[f.key]))}</p></div>`).join('');
-    return `<section><h2>${esc(s.title)}</h2><div class="grid">${rows}</div></section>`;
+    return `<section id="review-${SECTIONS.indexOf(s)}"><h2>${esc(s.title)}</h2><div class="grid">${rows}</div></section>`;
   }).join('');
   const editable = status === 'Dikirim';
   const docs = DOCS.map(d => {
@@ -303,13 +315,14 @@ function adminReview() {
       <p><b>${esc(file?.name || 'Belum tersedia')}</b> · ${file ? fmtSize(file.size) : '—'}<br><a href="${docUrl(d.key)}" target="_blank" rel="noopener">Buka dokumen</a></p>
       ${editable ? `<label class="check"><input type="checkbox" data-ok="${d.key}" ${docOk[d.key] ? 'checked' : ''}><span>Dokumen sesuai dengan data</span></label>` : ''}</div>`;
   }).join('');
-  app.innerHTML = `${notice}<p><button type="button" class="secondary" data-action="back">← Kembali</button></p><h1>Periksa biodata</h1><p>Status: ${badge(status)}</p>
-    ${sections}<section><h2>Dokumen</h2><div class="docs">${docs}</div></section>
+  app.innerHTML = adminShell(`<p><button type="button" class="secondary" data-action="back">← Kembali</button></p><h1>Periksa biodata</h1><p>Status: ${badge(status)}</p>
+    <nav class="review-nav">${SECTIONS.filter(s=>!s.docs).map(s=>`<a href="#review-${SECTIONS.indexOf(s)}">${esc(s.title)}</a>`).join("")}<a href="#review-docs">Dokumen</a></nav>${sections}<section id="review-docs"><h2>Dokumen</h2><div class="docs">${docs}</div></section>
     ${editable ? `<section><h2>Keputusan verifikasi</h2>
       <label for="note">Catatan perbaikan (wajib jika meminta perbaikan; dokumen yang tidak dicentang otomatis diminta diganti)</label>
       <textarea id="note" rows="3" maxlength="500">${esc(adminNote)}</textarea>
       <div class="actions"><button type="button" data-action="approve">Verifikasi</button><button type="button" class="secondary" data-action="fix">Minta perbaikan</button></div>
-      <p id="msg" role="status">${esc(flash)}</p></section>` : ''}`;
+      <p id="msg" role="status">${esc(flash)}</p></section>` : ''}`);
+  bindAdminNav();
   flash = '';
 }
 
