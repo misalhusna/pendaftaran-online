@@ -34,3 +34,25 @@ small.nocaps{display:inline;letter-spacing:0;font-size:12px;color:#62786d;margin
 @media(max-width:560px){.grid>.span2{grid-column:auto}}
 
 .admin-layout{display:grid;grid-template-columns:245px minmax(0,1fr);gap:24px;align-items:start}.admin-sidebar{background:#103d31;color:#fff;border-radius:16px;padding:20px;position:sticky;top:16px}.admin-sidebar h2{color:white;margin:8px 0 24px}.admin-sidebar nav{display:grid;gap:8px}.admin-sidebar nav button{display:flex;justify-content:space-between;text-align:left;background:transparent;color:#e1eee8;border:0;padding:12px;border-radius:8px}.admin-sidebar nav button.active,.admin-sidebar nav button:hover{background:#28664f;color:white}.admin-content{min-width:0}.admin-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:16px 0}.admin-stats button{background:white;color:#103d31;border:1px solid #d6e2dc;text-align:left;padding:16px}.admin-stats strong{display:block;font-size:28px;margin-top:8px}.admin-filters{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}.admin-filters input,.admin-filters select{flex:1;min-width:130px}.admin-table{overflow-x:auto}.admin-table table{width:100%;border-collapse:collapse;text-align:left}.admin-table th,.admin-table td{padding:12px;border-bottom:1px solid #dce5e0}.admin-table th{background:#edf4ef}.review-nav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.review-nav a{padding:8px 12px;border:1px solid #c7d9ce;border-radius:8px;color:#155e46;text-decoration:none;background:white}@media(max-width:760px){.admin-layout{grid-template-columns:1fr}.admin-sidebar{position:static}.admin-sidebar nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Visual identity 3.2 */
+body{background-color:#edf3ee;background-image:radial-gradient(ellipse at 90% 10%,#d9e9dc 0,transparent 45%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%2397b6a0' stroke-opacity='.19'%3E%3Cpath d='M48 4 60 32 92 48 60 60 48 92 32 60 4 48 32 32Z M48 20 76 48 48 76 20 48Z M0 0 20 0 0 20Z M96 96 76 96 96 76Z'/%3E%3C/g%3E%3C/svg%3E");min-height:100vh}
+header{background:linear-gradient(110deg,#092e26,#155a43 75%,#103e32);border-bottom:3px solid #c9a65c;box-shadow:0 6px 24px #103e3220}
+.logo{background:#ffffff0c;box-shadow:inset 0 0 0 3px #d9b76d15}
+main{max-width:1380px}
+.hero,.admin-sidebar{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(145deg,#092e26,#1b6248);border:1px solid #c9a65c70}
+.hero:before,.admin-sidebar:before{content:"";position:absolute;inset:0;z-index:-1;opacity:.25;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cpath d='M40 0 52 28 80 40 52 52 40 80 28 52 0 40 28 28Z M40 14 66 40 40 66 14 40Z' fill='none' stroke='%23d9b76d' stroke-opacity='.45'/%3E%3C/svg%3E")}
+.hero:after{content:"";position:absolute;z-index:-1;width:78%;height:65%;bottom:-10%;right:-10%;background:url('eagle-ornament.svg') center/contain no-repeat;opacity:.17}
+.hero-motto{margin-top:40px;padding-top:20px;border-top:1px solid #d9b76d80;color:#e8ce92;letter-spacing:2px;font-size:11px;font-weight:700}
+.premium-login{max-width:1120px;margin:60px auto;border:1px solid #c9a65c66;box-shadow:0 24px 70px #123b3025}
+.premium-login .auth{background:#fffffff5;padding:48px}
+.premium-login .auth h1{font-size:32px;margin:12px 0}
+.premium-login #login button{width:100%;margin:5px 0}
+.premium-login #register{background:#e8f0e9;color:#174c39}
+.admin-sidebar{box-shadow:0 12px 30px #103e3220}
+.admin-sidebar nav button.active{background:linear-gradient(90deg,#34745a,#28664f);box-shadow:inset 3px 0 #e3c47e}
+.admin-content>h1{font-size:32px;letter-spacing:-.8px;margin:12px 0 20px}
+.admin-stats button{border-top:3px solid #c9a65c;box-shadow:0 6px 20px #123b300b;border-radius:14px}
+section{box-shadow:0 8px 30px #123b3009}
+button{transition:filter .15s,box-shadow .15s}button:hover{filter:brightness(1.07)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #b28a39;outline-offset:2px}
+@media(max-width:700px){.premium-login{margin:20px auto}.premium-login .auth{padding:28px}.hero-motto{margin-top:20px}}
