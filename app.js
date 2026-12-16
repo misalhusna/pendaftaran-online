@@ -197,10 +197,24 @@ function clearError(key) {
   if (box) { box.classList.remove('has-error'); const p = box.querySelector('.error'); if (p) p.hidden = true; }
 }
 
+async function compressDocument(file,key){
+ if(file.size<=350*1024||!/\.(jpe?g|png)$/i.test(file.name))return file;
+ let bitmap;
+ try{
+ bitmap=await createImageBitmap(file);
+ const max=key==='doc_foto'?1600:2600;
+ const scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
+ const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.88));
+ if(!blob||blob.size>=file.size)return file;
+ return new File([blob],file.name.replace(/\.[^.]+$/,'.jpg'),{type:'image/jpeg'});
+ }catch(e){return file;}finally{bitmap?.close();}
+}
 async function pickFile(key, file) {
   const doc = DOCS.find(d => d.key === key), msg = await checkFile(file, doc);
   if (msg) { errors[key] = msg; flash = ''; form(); return; }
-  files[key] = file; flagged.delete(key); delete errors[key]; form();
+  const originalSize=file.size;file=await compressDocument(file,key);files[key] = file; flagged.delete(key); delete errors[key]; if(file.size<originalSize)flash='Dokumen dikompres: '+fmtSize(originalSize)+' menjadi '+fmtSize(file.size)+'.';form();
 }
 
 async function submitForm() {
