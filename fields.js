@@ -104,7 +104,7 @@ const SECTIONS = [
   {
     id: 'akses', title: 'Transportasi & kontak', fields: [
       { key: 'transport', label: 'TRANSPORTASI KE MADRASAH', type: 'select', options: OPT.transport, req: true },
-      { key: 'jarak', label: 'JARAK DARI RUMAH KE MADRASAH', type: 'number', min: 0.1, max: 200, step: 0.1, suffix: 'km', req: true },
+      { key: 'jarak', label: 'JARAK DARI RUMAH KE MADRASAH', type: 'select', options: ['Kurang dari 5 km', 'Antara 5 – 10 km', 'Antara 11 – 20 km', 'Antara 21 – 30 km', 'Lebih dari 30 km'], req: true },
       { key: 'waktu', label: 'WAKTU TEMPUH', type: 'number', min: 1, max: 600, suffix: 'menit', req: true },
       { key: 'hp', label: 'NO HP SISWA', type: 'tel', req: true, check: phoneCheck, hint: 'Boleh nomor orang tua jika siswa belum punya.' },
       { key: 'biaya', label: 'YANG MEMBIAYAI SEKOLAH', type: 'select', options: OPT.biaya, req: true },
