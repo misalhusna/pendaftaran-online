@@ -389,7 +389,12 @@ async function startSession(user){
  if(membership)return adminHome();
  const rows=await checked(db.from('applications').select('id').eq('user_id',user.id).order('created_at',{ascending:false}).limit(1));if(rows.length)await loadApplication(rows[0].id);schools=await checked(db.from('schools').select('*').order('name'));if(!schoolId&&!isLocked())chooseSchool();else form();
 }
-function chooseSchool(){app.innerHTML=notice+'<section><h1>Pilih sekolah Anda</h1><form id="choose-school"><label>Sekolah<select name="school" required><option value="">Pilih sekolah</option>'+schoolOptions()+'</select></label><p>Jika sekolah belum tersedia, hubungi administrator pusat.</p><button>Lanjutkan</button></form></section>';document.querySelector('#choose-school').onsubmit=e=>{e.preventDefault();schoolId=new FormData(e.target).get('school');form();};}
+function chooseSchool(){
+ app.innerHTML=notice+'<section><h1>Cari sekolah Anda</h1><form id="choose-school"><label for="school-query">Nama sekolah atau NPSN</label><input id="school-query" type="search" autocomplete="off" placeholder="KETIK NAMA SEKOLAH ATAU NPSN"><p class="hint">Ketik minimal 3 karakter untuk mencari sekolah.</p><div id="school-results" aria-live="polite"></div><p id="school-selected" role="status"></p><p>Jika sekolah belum tersedia, hubungi administrator pusat.</p><button id="school-next" disabled>Lanjutkan</button></form></section>';
+ const q=document.querySelector('#school-query'),results=document.querySelector('#school-results'),selected=document.querySelector('#school-selected'),next=document.querySelector('#school-next');let choice=null;
+ q.addEventListener('input',()=>{choice=null;next.disabled=true;selected.textContent='';results.replaceChildren();const term=q.value.trim().toUpperCase();if(term.length<3)return;const matches=schools.filter(x=>String(x.name||'').toUpperCase().includes(term)||String(x.npsn||'').includes(term)).slice(0,10);if(!matches.length){results.textContent='Sekolah tidak ditemukan.';return;}for(const x of matches){const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.style.cssText='display:block;width:100%;text-align:left;margin:6px 0';btn.textContent=x.name+' — '+x.npsn;btn.onclick=()=>{choice=x.id;q.value=x.name;results.replaceChildren();selected.textContent='✓ Sekolah dipilih: '+x.name;next.disabled=false;};results.append(btn);}});
+ document.querySelector('#choose-school').onsubmit=e=>{e.preventDefault();if(!choice)return;schoolId=choice;form();};
+}
 async function saveApplication(nextStatus){if(!schoolId)throw Error('Pilih sekolah terlebih dahulu.');
  if(saving)throw Error('Penyimpanan sedang berlangsung.');saving=true;
  try{
