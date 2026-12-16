@@ -75,7 +75,8 @@ const SECTIONS = [
   {
     id: 'siswa', title: 'Data siswa', fields: [
       { key: 'nama', label: 'NAMA LENGKAP', type: 'text', req: true, wide: true, check: nameCheck },
-      { key: 'nis', label: 'NIS / NISN', type: 'text', req: true, check: v => (/^\d{4,10}$/.test(v) ? '' : 'Angka 4–10 digit.'), hint: 'NISN 10 digit; jika belum ada isi NIS.' },
+      { key: 'nis', label: 'NIS', type: 'text', digits: 10, check: v => (/^\d{4,10}$/.test(v) ? '' : 'Angka 4–10 digit.'), hint: 'Nomor Induk Siswa dari madrasah. Kosongkan jika belum ada.' },
+      { key: 'nisn', label: 'NISN', type: 'text', digits: 10, req: true, check: digits(10), hint: 'Nomor Induk Siswa Nasional, 10 digit.' },
       { key: 'tempat', label: 'TEMPAT LAHIR', type: 'text', req: true, check: nameCheck },
       { key: 'tgl', label: 'TANGGAL LAHIR', type: 'date', years: [nowYear - 25, nowYear], req: true },
       { key: 'masuk', label: 'TANGGAL MASUK', type: 'date', years: [nowYear - 10, nowYear + 1], req: true },
@@ -113,8 +114,6 @@ const SECTIONS = [
     id: 'keluarga', title: 'Data keluarga', fields: [
       { key: 'kk', label: 'NO KK', type: 'text', digits: 16, req: true, check: digits(16) },
       { key: 'kepala', label: 'NAMA KEPALA KELUARGA', type: 'text', req: true, check: nameCheck },
-      { key: 'kks', label: 'NOMOR KKS', type: 'text', hint: 'Kosongkan jika tidak punya.', check: v => (/^[A-Za-z0-9-]{5,25}$/.test(v) ? '' : 'Hanya huruf/angka/strip, 5–25 karakter.') },
-      { key: 'pkh', label: 'NOMOR PKH', type: 'text', hint: 'Kosongkan jika tidak punya.', check: v => (/^[A-Za-z0-9-]{5,25}$/.test(v) ? '' : 'Hanya huruf/angka/strip, 5–25 karakter.') },
     ],
   },
   { id: 'ayah', title: 'Data ayah kandung', fields: personFields('ayah', 'AYAH KANDUNG') },
@@ -125,11 +124,18 @@ const SECTIONS = [
       ...personFields('wali', 'SAUDARA / WALI'),
     ],
   },
+  {
+    id: 'bantuan', title: 'Bantuan sosial (KKS & PKH)', fields: [
+      { key: 'kks', label: 'NOMOR KKS', type: 'text', hint: 'Kosongkan jika tidak punya.', check: v => (/^[A-Za-z0-9-]{5,25}$/.test(v) ? '' : 'Hanya huruf/angka/strip, 5–25 karakter.') },
+      { key: 'pkh', label: 'NOMOR PKH', type: 'text', hint: 'Kosongkan jika tidak punya.', check: v => (/^[A-Za-z0-9-]{5,25}$/.test(v) ? '' : 'Hanya huruf/angka/strip, 5–25 karakter.') },
+    ],
+  },
   { id: 'dokumen', title: 'Upload dokumen', docs: true, fields: [] },
 ];
 
 /* ---------- Dokumen wajib ---------- */
 const DOCS = [
+  { key: 'doc_formulir', label: 'FORMULIR PENDAFTARAN', types: ['pdf', 'jpg', 'png'], max: LIMITS.doc, hint: 'Formulir pendaftaran yang sudah diisi dan ditandatangani.' },
   { key: 'doc_kk', label: 'KARTU KELUARGA (KK)', types: ['pdf', 'jpg', 'png'], max: LIMITS.doc },
   { key: 'doc_akte', label: 'AKTE KELAHIRAN', types: ['pdf', 'jpg', 'png'], max: LIMITS.doc },
   { key: 'doc_ijazah', label: 'IJAZAH / SKTL', types: ['pdf', 'jpg', 'png'], max: LIMITS.doc },

@@ -278,8 +278,8 @@ function adminHome() {
   app.innerHTML = `${notice}<h1>Dashboard administrator</h1>
     <div class="grid"><section><p>Biodata masuk</p><h2>${has ? 1 : 0}</h2></section><section><p>Menunggu verifikasi</p><h2>${status === 'Dikirim' ? 1 : 0}</h2></section><section><p>Terverifikasi</p><h2>${status === 'Terverifikasi' ? 1 : 0}</h2></section></div>
     <section><h2>Daftar pendaftar</h2>${!has ? '<p>Belum ada biodata demo yang dikirim.</p>' :
-      `<div class="scroll"><table><tr><th>Nama siswa</th><th>NIS / NISN</th><th>Kelas</th><th>Status</th><th></th></tr>
-      <tr><td>${esc(r.nama)}</td><td>${esc(r.nis)}</td><td>${esc(r.kelas)}</td><td>${badge(status)}</td><td><button type="button" data-action="review">Periksa biodata</button></td></tr></table></div>`}</section>`;
+      `<div class="scroll"><table><tr><th>Nama siswa</th><th>NIS</th><th>NISN</th><th>Kelas</th><th>Status</th><th></th></tr>
+      <tr><td>${esc(r.nama)}</td><td>${esc(r.nis)}</td><td>${esc(r.nisn)}</td><td>${esc(r.kelas)}</td><td>${badge(status)}</td><td><button type="button" data-action="review">Periksa biodata</button></td></tr></table></div>`}</section>`;
 }
 
 function reviewValue(f, v) {
