@@ -172,8 +172,7 @@ function form() {
     : status === 'Dikirim' ? '<div class="banner ok">Biodata sudah dikirim dan menunggu verifikasi admin. Isian dikunci selama proses verifikasi.</div>'
     : status === 'Terverifikasi' ? '<div class="banner ok">Biodata Anda telah <b>terverifikasi</b>. Terima kasih.</div>' : '';
   app.innerHTML = `${notice}<h1>Biodata siswa</h1><p>Sekolah: <b>${esc(schoolName(schoolId))}</b></p>${banner}
-    ${locked ? '' : `<div class="actions"><button type="button" id="template" class="secondary">Download Template Excel</button><button type="button" id="import">Import Excel</button><input id="excelFile" type="file" accept=".xlsx,.xls" hidden></div>
-    <p class="muted">Satu siswa per file. Impor Excel hanya mengisi data teks; dokumen tetap diunggah manual. Gunakan data fiktif saja.</p>`}
+    <p class="muted">Silakan lengkapi biodata secara manual pada setiap bagian formulir.</p>
     <p>Status: ${badge(status)} · Bagian ${step + 1} dari ${SECTIONS.length}</p>
     <progress max="${SECTIONS.length}" value="${step + 1}"></progress>
     <div class="steps">${SECTIONS.map((s, i) => `<button type="button" class="${i === step ? '' : 'secondary'}${stepHasError(i) ? ' haserr' : ''}" data-step="${i}">${i + 1}. ${esc(s.title)}</button>`).join('')}</div>
