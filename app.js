@@ -113,7 +113,7 @@ function classOptions(id){return String(schools.find(x=>x.id===id)?.level||'').t
 function fieldHtml(f, locked) {
   if(f.key==='kelas')f={...f,options:classOptions(schoolId)};
   if (f.show && !f.show(data)) return '';
-  const id = 'f_' + f.key, err = errors[f.key];
+  const id = 'f_' + f.key, err = errors[f.key] || (flagged.has(f.key)?'Admin meminta perbaikan kolom ini.':'');
   const req = typeof f.req === 'function' ? f.req(data) : f.req;
   return `<div class="field${f.wide ? ' wide' : ''}${f.type === 'date' ? ' span2' : ''}${err ? ' has-error' : ''}" data-field="${f.key}">
     <label for="${id}">${esc(f.label)}${req ? ' <span class="req">*</span>' : ''}</label>
@@ -171,7 +171,7 @@ function form() {
   const locked = isLocked(), sec = SECTIONS[step], last = step === SECTIONS.length - 1;
   const nErr = Object.keys(errors).length;
   const banner = status === 'Perlu perbaikan' && (adminNote || flagged.size)
-    ? `<div class="banner warn"><b>Catatan dari admin:</b> ${esc(adminNote || '—')}${flagged.size ? `<br>Dokumen yang perlu diganti: ${[...flagged].map(k => esc(DOCS.find(d => d.key === k).label)).join(', ')}` : ''}</div>`
+    ? `<section style="border:2px solid #c99b42;background:#fffaf0;border-radius:14px;padding:22px;margin:18px 0"><h2 style="color:#805b19">Catatan Perbaikan dari Admin</h2><p style="white-space:pre-wrap">${esc(adminNote || "Silakan perbaiki bagian berikut.")}</p>${flagged.size?`<ul>${[...flagged].map(k=>`<li>${esc((DOCS.find(d=>d.key===k)||FIELD[k]||{label:k}).label)}</li>`).join("")}</ul>`:""}<p>Perbaiki hanya bagian yang diminta, lalu kirim kembali untuk verifikasi.</p></section>`
     : status === 'Dikirim' ? '<div class="banner ok">Biodata sudah dikirim dan menunggu verifikasi admin. Isian dikunci selama proses verifikasi.</div>'
     : status === 'Terverifikasi' ? '<div class="banner ok">Biodata Anda telah <b>terverifikasi</b>. Terima kasih.</div>' : '';
   app.innerHTML = `${notice}<h1>Biodata siswa</h1><p>Sekolah: <b>${esc(schoolName(schoolId))}</b></p>${banner}
@@ -194,6 +194,7 @@ function form() {
 function goStep(i) { step = i; form(); window.scrollTo({ top: 0 }); }
 
 function clearError(key) {
+  if(FIELD[key]) flagged.delete(key);
   if (!errors[key]) return;
   delete errors[key];
   const box = document.querySelector(`[data-field="${key}"]`);
@@ -222,7 +223,7 @@ async function pickFile(key, file) {
 
 async function submitForm() {
   errors = validateAll(data, files, classOptions(schoolId));
-  flagged.forEach(k => { if (!errors[k]) errors[k] = 'Ganti dokumen ini sesuai catatan admin.'; });
+  flagged.forEach(k => { if (!errors[k]) errors[k] = 'Perbaiki bagian ini sesuai catatan admin.'; });
   const keys = Object.keys(errors);
   if (keys.length) {
     const first = SECTIONS.findIndex((_, i) => stepHasError(i));
@@ -231,7 +232,7 @@ async function submitForm() {
     document.querySelector('.has-error')?.scrollIntoView({ block: 'center' });
     return;
   }
-  try { await saveApplication('Dikirim'); } catch(e) { flash=e.message; return form(); } status = 'Dikirim'; errors = {};
+  if(saving)return; const send=document.querySelector('[data-action="send"]');if(send){send.disabled=true;send.textContent='Mengirim data...';} try { await saveApplication('Dikirim'); } catch(e) { flash=/fetch|network/i.test(e.message)?'Koneksi ke server terputus. Data tetap di halaman ini. Silakan coba kirim kembali tanpa refresh.':e.message; return form(); } status = 'Dikirim'; errors = {};
   step = 0; form(); window.scrollTo({ top: 0 });
   await submissionSuccess();
 }
@@ -330,7 +331,7 @@ function adminReview() {
     const rows = s.fields.filter(f => {
       if (copied && f.key.startsWith('wali_') && f.key !== 'wali_pilihan') return !isEmpty(f, r[f.key]);
       return !f.show || f.show(data);
-    }).map(f => `<div class="${f.wide ? 'wide' : ''}"><small class="nocaps">${esc(f.label)}</small><p>${esc(reviewValue(f, r[f.key]))}</p></div>`).join('');
+    }).map(f => `<div class="${f.wide ? 'wide' : ''}"><small class="nocaps">${esc(f.label)}</small><p>${esc(reviewValue(f, r[f.key]))}</p>${status==='Dikirim'?`<label class="check"><input type="checkbox" data-fix="${f.key}"> Perlu perbaikan</label>`:''}</div>`).join('');
     return `<section id="review-${SECTIONS.indexOf(s)}"><h2>${esc(s.title)}</h2><div class="grid">${rows}</div></section>`;
   }).join('');
   const editable = status === 'Dikirim';
@@ -339,12 +340,12 @@ function adminReview() {
     return `<div class="doc"><h3>${esc(d.label)}</h3>
       ${isImg ? `<a href="${docUrl(d.key)}" target="_blank" rel="noopener"><img class="thumb big" src="${docUrl(d.key)}" alt="${esc(d.label)}"></a>` : `<div class="thumb pdf">PDF</div>`}
       <p><b>${esc(file?.name || 'Belum tersedia')}</b> · ${file ? fmtSize(file.size) : '—'}<br><a href="${docUrl(d.key)}" target="_blank" rel="noopener">Buka dokumen</a></p>
-      ${editable ? `<label class="check"><input type="checkbox" data-ok="${d.key}" ${docOk[d.key] ? 'checked' : ''}><span>Dokumen sesuai dengan data</span></label>` : ''}</div>`;
+      ${editable ? `<label class="check"><input type="checkbox" data-ok="${d.key}" ${docOk[d.key] ? 'checked' : ''}><span>Dokumen sesuai dengan data</span></label><label class="check"><input type="checkbox" data-fix="${d.key}"><span>Minta ganti dokumen ini</span></label>` : ''}</div>`;
   }).join('');
   app.innerHTML = adminShell(`<p><button type="button" class="secondary" data-action="back">← Kembali</button></p><h1>Periksa biodata</h1><p>Sekolah: ${esc(schoolName(schoolId))}</p><p>Status: ${badge(status)}</p>
     <nav class="review-nav">${SECTIONS.filter(s=>!s.docs).map(s=>`<a href="#review-${SECTIONS.indexOf(s)}">${esc(s.title)}</a>`).join("")}<a href="#review-docs">Dokumen</a></nav>${sections}<section id="review-docs"><h2>Dokumen</h2><div class="docs">${docs}</div></section>
     ${editable ? `<section><h2>Keputusan verifikasi</h2>
-      <label for="note">Catatan perbaikan (wajib jika meminta perbaikan; dokumen yang tidak dicentang otomatis diminta diganti)</label>
+      <label for="note">Catatan perbaikan (wajib jika meminta perbaikan; pilih hanya dokumen atau kolom yang perlu diperbaiki)</label>
       <textarea id="note" rows="3" maxlength="500">${esc(adminNote)}</textarea>
       <div class="actions"><button type="button" data-action="approve">Verifikasi</button><button type="button" class="secondary" data-action="fix">Minta perbaikan</button></div>
       <p id="msg" role="status">${esc(flash)}</p></section>` : ''}`);
@@ -354,7 +355,7 @@ function adminReview() {
 
 async function adminClick(b) {
   const act = b.dataset.action;
-  if (act === 'review') { docOk = {}; return adminReview(); }
+  if (act === 'review') { return adminReview(); }
   if (act === 'back') return adminHome();
   const noteEl = document.querySelector('#note');
   if (noteEl) adminNote = noteEl.value.trim(); // jangan hilang saat tampilan dimuat ulang
@@ -363,7 +364,7 @@ async function adminClick(b) {
     try{await checked(db.from('applications').update({status:'Terverifikasi',admin_note:'',flagged:[],doc_ok:docOk}).eq('id',applicationId).select('id').single());return adminHome();}catch(e){flash=e.message;return adminReview();}
   }
   if (act === 'fix') {
-    const note = adminNote, bad = DOCS.filter(d => !docOk[d.key]).map(d => d.key);
+    const note = adminNote, bad = [...document.querySelectorAll('[data-fix]:checked')].map(el=>el.dataset.fix);
     if (!note && !bad.length) { flash = 'Isi catatan perbaikan.'; return adminReview(); }
     try{await checked(db.from('applications').update({status:'Perlu perbaikan',admin_note:note,flagged:bad,doc_ok:docOk}).eq('id',applicationId).select('id').single());return adminHome();}catch(e){flash=e.message;return adminReview();}
   }
@@ -391,7 +392,7 @@ async function saveApplication(nextStatus){if(!schoolId)throw Error('Pilih sekol
  try{
  if(!applicationId){const row=await checked(db.from('applications').insert({user_id:currentUser.id,biodata:data,school_id:schoolId}).select('id').single());applicationId=row.id;}
  const bucket=db.storage.from('student-documents');
- for(const doc of DOCS){const k=doc.key;if(files[k]&&files[k]!==storedDocs[k]){await checked(bucket.upload(applicationId+'/'+k,files[k],{upsert:true,contentType:files[k].type}));storedDocs[k]=files[k];}else if(!files[k]&&storedDocs[k]){await checked(bucket.remove([applicationId+'/'+k]));delete storedDocs[k];}}
+ for(const doc of DOCS){const k=doc.key;if(files[k]&&files[k]!==storedDocs[k]){try{await checked(bucket.upload(applicationId+'/'+k,files[k],{upsert:true,contentType:files[k].type}));}catch(e){throw Error('Upload '+doc.label+': '+e.message);}storedDocs[k]=files[k];}else if(!files[k]&&storedDocs[k]){await checked(bucket.remove([applicationId+'/'+k]));delete storedDocs[k];}}
  await checked(db.from('applications').update({biodata:data,status:nextStatus,school_id:schoolId}).eq('id',applicationId).select('id').single());
  }finally{saving=false;}
 }
