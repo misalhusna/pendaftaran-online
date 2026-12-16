@@ -153,7 +153,7 @@ function landing(mode='home') {
 }
 async function authAction(register,f){
  const msg=document.querySelector('#authmsg'); const buttons=f.querySelectorAll('button'); buttons.forEach(b=>b.disabled=true);
- try{const credentials={email:f.email.value.trim(),password:f.password.value}; const result=register?await db.auth.signUp(credentials):await db.auth.signInWithPassword(credentials); if(result.error)throw result.error; if(result.data.session)await startSession(result.data.session.user);else msg.textContent='Periksa email untuk konfirmasi akun.';}catch(e){msg.textContent=e.message;}finally{buttons.forEach(b=>b.disabled=false);}
+ try{const credentials={email:f.email.value.trim(),password:f.password.value}; const result=register?await db.auth.signUp(credentials):await db.auth.signInWithPassword(credentials); if(result.error)throw result.error; if(result.data.session)await startSession(result.data.session.user);else msg.textContent='Periksa email untuk konfirmasi akun.';}catch(e){const m=String(e.message||'');const wait=m.match(/(\d+)\s*seconds?/i);msg.textContent=wait?'Mohon tunggu '+wait[1]+' detik sebelum mencoba kembali. Sistem membatasi permintaan untuk keamanan akun.':/rate limit|too many requests/i.test(m)?'Batas permintaan sementara tercapai. Silakan coba kembali nanti.':/invalid login credentials/i.test(m)?'Email atau password tidak sesuai.':/email not confirmed/i.test(m)?'Email belum dikonfirmasi. Silakan periksa kotak masuk dan spam.':m;}finally{buttons.forEach(b=>b.disabled=false);}
 }
 /* ---------------- Halaman: formulir pendaftar ---------------- */
 const stepHasError = i => {
