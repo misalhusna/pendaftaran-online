@@ -75,7 +75,7 @@ const SECTIONS = [
   {
     id: 'siswa', title: 'Data siswa', fields: [
       { key: 'nama', label: 'NAMA LENGKAP', type: 'text', req: true, wide: true, check: nameCheck },
-      { key: 'nis', label: 'NIS', type: 'text', digits: 10, check: v => (/^\d{4,10}$/.test(v) ? '' : 'Angka 4–10 digit.'), hint: 'Nomor Induk Siswa dari madrasah. Kosongkan jika belum ada.' },
+      { key: 'nis', label: 'NIS', type: 'text', digits: 6, req: true, check: digits(6), hint: 'Nomor Induk Siswa dari madrasah, wajib 6 digit angka.' },
       { key: 'nisn', label: 'NISN', type: 'text', digits: 10, req: true, check: digits(10), hint: 'Nomor Induk Siswa Nasional, 10 digit.' },
       { key: 'tempat', label: 'TEMPAT LAHIR', type: 'text', req: true, check: nameCheck },
       { key: 'tgl', label: 'TANGGAL LAHIR', type: 'date', years: [nowYear - 25, nowYear], req: true },
