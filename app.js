@@ -142,12 +142,14 @@ function docsHtml(locked) {
 }
 
 /* ---------------- Halaman: landing ---------------- */
-function landing() {
+function landing(mode='home') {
  role=null; exitBtn.hidden=true;
- app.innerHTML='<div class="landing premium-login"><div class="hero"><span class="eyebrow">LAYANAN DIGITAL MADRASAH</span><h1>Portal Pendaftaran Online<br>Siswa RA dan Madrasah</h1><p>Administrasi siswa yang terintegrasi, tertib dan mudah diakses.</p><div class="hero-motto">BERILMU · BERAKHLAK · BERPRESTASI</div></div><section class="auth"><span class="eyebrow">AKSES PORTAL</span><h1>Selamat datang</h1><p class="muted">Masuk menggunakan akun terdaftar.</p>'+notice+'<form id="login"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password" minlength="8"></label><button type="submit">Masuk</button><button type="button" id="register">Daftar akun</button><p id="authmsg" role="status"></p></form></section></div>';
- const f=document.querySelector('#login');
- f.onsubmit=async e=>{e.preventDefault(); await authAction(false,f);};
- document.querySelector('#register').onclick=()=>{if(f.reportValidity()) authAction(true,f);};
+ const hero='<div class="hero"><span class="eyebrow">LAYANAN DIGITAL MADRASAH</span><h1>Portal Pendaftaran Online<br>Siswa RA dan Madrasah</h1><p>Administrasi siswa yang terintegrasi, tertib dan mudah diakses.</p><div class="hero-motto">BERILMU · BERAKHLAK · BERPRESTASI</div></div>';
+ const register=mode==='register', admin=mode==='admin';
+ const panel=mode==='home'?'<h1>Selamat datang</h1><p>Pilih layanan yang Anda perlukan.</p><div style="display:grid;gap:12px"><button data-access="register">Pendaftaran siswa baru</button><small>Buat akun untuk mengisi biodata siswa.</small><button data-access="student" class="secondary">Login peserta didik</button><small>Lanjutkan biodata dan cek status pendaftaran.</small><button data-access="admin" class="secondary">Login administrator</button></div><p id="authmsg" role="status"></p>':'<h1>'+(register?'Daftar akun peserta didik':admin?'Login administrator':'Login peserta didik')+'</h1><p class="muted">'+(register?'Gunakan email aktif milik orang tua/wali atau pendaftar.':'Masuk menggunakan akun terdaftar.')+'</p><form id="login"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="'+(register?'new-password':'current-password')+'" minlength="8"></label><button type="submit">'+(register?'Buat akun':'Masuk')+'</button><button type="button" class="secondary" data-access="home">Kembali</button><p id="authmsg" role="status"></p></form>';
+ app.innerHTML='<div class="landing premium-login">'+hero+'<section class="auth"><span class="eyebrow">AKSES PORTAL</span>'+notice+panel+'</section></div>';
+ app.querySelectorAll('[data-access]').forEach(b=>b.onclick=()=>landing(b.dataset.access));
+ const f=document.querySelector('#login');if(f)f.onsubmit=async e=>{e.preventDefault();await authAction(register,f);};
 }
 async function authAction(register,f){
  const msg=document.querySelector('#authmsg'); const buttons=f.querySelectorAll('button'); buttons.forEach(b=>b.disabled=true);
