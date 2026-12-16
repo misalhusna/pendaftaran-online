@@ -239,6 +239,7 @@ async function submitForm() {
 
 /* ---------------- Event: formulir ---------------- */
 app.addEventListener('input', e => {
+  const t=e.target; if(t.matches('textarea,input:not([type]),input[type="text"],input[type="search"]') && !['email','password'].includes(t.name) && !/email|password/i.test(t.dataset.key||'')){const p=t.selectionStart,q=t.selectionEnd;const upper=t.value.toLocaleUpperCase('id-ID');if(t.value!==upper){t.value=upper;if(p!==null&&q!==null)t.setSelectionRange(p,q);}}
   const el = e.target, k = el.dataset.key;
   if (!k || el.tagName === 'SELECT' || el.type === 'checkbox') return;
   if (el.dataset.digits) el.value = el.value.replace(/\D/g, '');
@@ -331,7 +332,7 @@ function adminReview() {
     const rows = s.fields.filter(f => {
       if (copied && f.key.startsWith('wali_') && f.key !== 'wali_pilihan') return !isEmpty(f, r[f.key]);
       return !f.show || f.show(data);
-    }).map(f => `<div class="${f.wide ? 'wide' : ''}"><small class="nocaps">${esc(f.label)}</small><p>${esc(reviewValue(f, r[f.key]))}</p>${status==='Dikirim'?`<label class="check"><input type="checkbox" data-fix="${f.key}"> Perlu perbaikan</label>`:''}</div>`).join('');
+    }).map(f => `<div class="${f.wide ? 'wide' : ''}"><small class="nocaps">${esc(f.label)}</small><p>${esc(reviewValue(f, r[f.key]))}</p></div>`).join('');
     return `<section id="review-${SECTIONS.indexOf(s)}"><h2>${esc(s.title)}</h2><div class="grid">${rows}</div></section>`;
   }).join('');
   const editable = status === 'Dikirim';
@@ -345,7 +346,7 @@ function adminReview() {
   app.innerHTML = adminShell(`<p><button type="button" class="secondary" data-action="back">← Kembali</button></p><h1>Periksa biodata</h1><p>Sekolah: ${esc(schoolName(schoolId))}</p><p>Status: ${badge(status)}</p>
     <nav class="review-nav">${SECTIONS.filter(s=>!s.docs).map(s=>`<a href="#review-${SECTIONS.indexOf(s)}">${esc(s.title)}</a>`).join("")}<a href="#review-docs">Dokumen</a></nav>${sections}<section id="review-docs"><h2>Dokumen</h2><div class="docs">${docs}</div></section>
     ${editable ? `<section><h2>Keputusan verifikasi</h2>
-      <label for="note">Catatan perbaikan (wajib jika meminta perbaikan; pilih hanya dokumen atau kolom yang perlu diperbaiki)</label>
+      <label for="note">Catatan perbaikan (tuliskan biodata yang perlu diperbaiki; tandai dokumen hanya jika perlu diganti)</label>
       <textarea id="note" rows="3" maxlength="500">${esc(adminNote)}</textarea>
       <div class="actions"><button type="button" data-action="approve">Verifikasi</button><button type="button" class="secondary" data-action="fix">Minta perbaikan</button></div>
       <p id="msg" role="status">${esc(flash)}</p></section>` : ''}`);
@@ -358,13 +359,13 @@ async function adminClick(b) {
   if (act === 'review') { return adminReview(); }
   if (act === 'back') return adminHome();
   const noteEl = document.querySelector('#note');
-  if (noteEl) adminNote = noteEl.value.trim(); // jangan hilang saat tampilan dimuat ulang
+  if (noteEl) adminNote = noteEl.value.trim().toLocaleUpperCase('id-ID'); // jangan hilang saat tampilan dimuat ulang
   if (act === 'approve') {
-    if (!DOCS.every(d => docOk[d.key])) { flash = 'Centang semua dokumen yang sudah diperiksa sebelum memverifikasi.'; return adminReview(); }
+    if (document.querySelector('[data-fix]:checked')) { flash = 'Masih ada dokumen yang diminta diganti. Hapus tanda tersebut atau pilih Minta perbaikan.'; document.querySelector('#msg').textContent=flash; return; }
     try{await checked(db.from('applications').update({status:'Terverifikasi',admin_note:'',flagged:[],doc_ok:docOk}).eq('id',applicationId).select('id').single());return adminHome();}catch(e){flash=e.message;return adminReview();}
   }
   if (act === 'fix') {
-    const note = adminNote, bad = [...document.querySelectorAll('[data-fix]:checked')].map(el=>el.dataset.fix);
+    const note = adminNote.toLocaleUpperCase('id-ID'), bad = [...document.querySelectorAll('[data-fix]:checked')].map(el=>el.dataset.fix);
     if (!note && !bad.length) { flash = 'Isi catatan perbaikan.'; return adminReview(); }
     try{await checked(db.from('applications').update({status:'Perlu perbaikan',admin_note:note,flagged:bad,doc_ok:docOk}).eq('id',applicationId).select('id').single());return adminHome();}catch(e){flash=e.message;return adminReview();}
   }
