@@ -109,7 +109,9 @@ function controlHtml(f, id, locked) {
   return (f.suffix ? `<div class="suffix">${input}<span>${esc(f.suffix)}</span></div>` : input) + list;
 }
 
+function classOptions(id){return String(schools.find(x=>x.id===id)?.level||'').trim().toUpperCase()==='RA'?['KELOMPOK A','KELOMPOK B']:OPT.kelas;}
 function fieldHtml(f, locked) {
+  if(f.key==='kelas')f={...f,options:classOptions(schoolId)};
   if (f.show && !f.show(data)) return '';
   const id = 'f_' + f.key, err = errors[f.key];
   const req = typeof f.req === 'function' ? f.req(data) : f.req;
@@ -218,7 +220,7 @@ async function pickFile(key, file) {
 }
 
 async function submitForm() {
-  errors = validateAll(data, files);
+  errors = validateAll(data, files, classOptions(schoolId));
   flagged.forEach(k => { if (!errors[k]) errors[k] = 'Ganti dokumen ini sesuai catatan admin.'; });
   const keys = Object.keys(errors);
   if (keys.length) {
@@ -310,10 +312,10 @@ function renderAdminList(){
  const label=adminMenus.find(m=>m[0]===adminMenu)?.[1]||'Dashboard';
  const rows=adminRows.filter(r=>['all','dashboard'].includes(adminMenu)||r.status===adminMenu);
  const stats=adminMenu==='dashboard'?'<div class="admin-stats">'+adminMenus.slice(1).map(([key,title])=>'<button type="button" data-menu="'+esc(key)+'"><small>'+esc(title)+'</small><strong>'+adminRows.filter(r=>key==='all'||r.status===key).length+'</strong></button>').join('')+'</div>':'';
- app.innerHTML=adminShell('<h1>'+esc(label)+'</h1>'+stats+'<section><h2>Data pendaftaran</h2><div class="admin-filters"><select id="admin-school"><option value="">Pilih sekolah</option><option value="legacy">Belum ditentukan</option>'+schoolOptions()+'</select><input id="admin-search" placeholder="Cari nama siswa" aria-label="Cari nama siswa"><select id="admin-class" aria-label="Filter kelas"><option value="">Semua kelas</option>'+OPT.kelas.map(k=>'<option>'+esc(k)+'</option>').join('')+'</select></div><div class="admin-table"><table><thead><tr><th>Nama siswa</th><th>Kelas</th><th>Tanggal</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="admin-rows"></tbody></table></div></section>');
+ app.innerHTML=adminShell('<h1>'+esc(label)+'</h1>'+stats+'<section><h2>Data pendaftaran</h2><div class="admin-filters"><select id="admin-school"><option value="">Pilih sekolah</option><option value="legacy">Belum ditentukan</option>'+schoolOptions()+'</select><input id="admin-search" placeholder="Cari nama siswa" aria-label="Cari nama siswa"><select id="admin-class" aria-label="Filter kelas"><option value="">Semua kelas</option>'+classOptions(adminSchool).map(k=>'<option>'+esc(k)+'</option>').join('')+'</select></div><div class="admin-table"><table><thead><tr><th>Nama siswa</th><th>Kelas</th><th>Tanggal</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="admin-rows"></tbody></table></div></section>');
  bindAdminNav();document.querySelector('#admin-school').value=adminSchool;
  function draw(){const q=document.querySelector('#admin-search').value.toLowerCase(),k=document.querySelector('#admin-class').value;const selected=document.querySelector('#admin-school').value;adminSchool=selected;const filtered=rows.filter(r=>selected&&(selected==='legacy'?!r.school_id:r.school_id===selected)).filter(r=>String(r.biodata.nama||'').toLowerCase().includes(q)&&(!k||r.biodata.kelas===k));document.querySelector('#admin-rows').innerHTML=filtered.map(r=>'<tr><td>'+esc(r.biodata.nama||'Belum diisi')+'</td><td>'+esc(r.biodata.kelas||'—')+'</td><td>'+esc(new Date(r.created_at).toLocaleDateString('id-ID'))+'</td><td>'+badge(r.status)+'</td><td><button type="button" data-review="'+esc(r.id)+'">Periksa</button></td></tr>').join('')||'<tr><td colspan="5">Belum ada data yang sesuai.</td></tr>';app.querySelectorAll('[data-review]').forEach(b=>b.onclick=async()=>{try{await loadApplication(b.dataset.review);adminReview();}catch(e){alert(e.message);}});}
- document.querySelector('#admin-school').onchange=draw;document.querySelector('#admin-search').oninput=draw;document.querySelector('#admin-class').onchange=draw;draw();
+ document.querySelector('#admin-school').onchange=()=>{const c=document.querySelector('#admin-class');c.innerHTML='<option value="">Semua kelas</option>'+classOptions(document.querySelector('#admin-school').value).map(k=>'<option>'+esc(k)+'</option>').join('');draw();};document.querySelector('#admin-search').oninput=draw;document.querySelector('#admin-class').onchange=draw;draw();
 }
 function reviewValue(f, v) {
   if (isDateField(f)) return dateText(v) || '—';
