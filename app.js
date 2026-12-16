@@ -144,7 +144,7 @@ function docsHtml(locked) {
 /* ---------------- Halaman: landing ---------------- */
 function landing() {
  role=null; exitBtn.hidden=true;
- app.innerHTML=notice+'<section><h1>Portal MIS Al-Husna</h1><form id="login"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password" minlength="8"></label><button type="submit">Masuk</button><button type="button" id="register">Daftar akun</button><p id="authmsg" role="status"></p></form></section>';
+ app.innerHTML='<div class="landing premium-login"><div class="hero"><span class="eyebrow">LAYANAN DIGITAL MADRASAH</span><h1>Portal Pendaftaran<br> MIS Al-Husna</h1><p>Administrasi siswa yang terintegrasi, tertib dan mudah diakses.</p><div class="hero-motto">BERILMU · BERAKHLAK · BERPRESTASI</div></div><section class="auth"><span class="eyebrow">AKSES PORTAL</span><h1>Selamat datang</h1><p class="muted">Masuk menggunakan akun terdaftar.</p>'+notice+'<form id="login"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password" minlength="8"></label><button type="submit">Masuk</button><button type="button" id="register">Daftar akun</button><p id="authmsg" role="status"></p></form></section></div>';
  const f=document.querySelector('#login');
  f.onsubmit=async e=>{e.preventDefault(); await authAction(false,f);};
  document.querySelector('#register').onclick=()=>{if(f.reportValidity()) authAction(true,f);};
