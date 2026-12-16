@@ -19,7 +19,7 @@ let role = null;
 const urls = {};          // object URL pratinjau file
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const notice = '<p class="notice">Sistem online dalam pengujian. Gunakan data fiktif sampai pengujian keamanan selesai.</p>';
+const notice = '';
 const isLocked = () => status === 'Dikirim' || status === 'Terverifikasi';
 const fmtSize = n => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 const badge = s => `<span class="badge ${s.replace(/\s/g, '-').toLowerCase()}">${esc(s)}</span>`;
