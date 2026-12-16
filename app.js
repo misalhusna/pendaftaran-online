@@ -1,1 +1,336 @@
-const app=document.querySelector('#app'),exit=document.querySelector('#exit');let data={},step=0,status='Draf',role=null;const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const notice='<p class="notice">MODE DEMO — gunakan data fiktif saja. Data hanya berada di memori tab dan hilang saat halaman dimuat ulang.</p>';const required=['Nama lengkap','Jenis kelamin','Tempat lahir','Tanggal lahir','Alamat lengkap','Nama ibu','Nomor HP'];function landing(){role=null;exit.hidden=true;app.innerHTML=`<div class="landing"><div class="hero"><span class="eyebrow">LAYANAN DIGITAL MADRASAH</span><h1>Pendaftaran<br>Biodata Siswa</h1><p>Selamat datang di portal administrasi MIS Al-Husna. Lengkapi biodata siswa dengan mudah dan terstruktur.</p><p>01 &nbsp; Masuk ke portal<br>02 &nbsp; Lengkapi biodata<br>03 &nbsp; Kirim dan verifikasi</p></div><div class="auth"><span class="eyebrow" style="color:#856325">PORTAL PENDAFTAR</span><h2 style="margin-top:16px">Selamat datang</h2><p class="muted">Pilih akses untuk mencoba tampilan aplikasi.</p>${notice}<button class="full" id="student">Masuk sebagai pendaftar demo</button><button class="full secondary" id="admin">Masuk sebagai admin demo</button><p class="muted">Login akun sungguhan belum aktif.</p></div></div>`;document.querySelector('#student').onclick=()=>{role='student';exit.hidden=false;form()};document.querySelector('#admin').onclick=()=>{role='admin';exit.hidden=false;admin()}}function save(){document.querySelectorAll('[data-field]').forEach(el=>data[el.dataset.field]=el.value)}function form(){const locked=['Dikirim','Terverifikasi'].includes(status);const fields=groups[step][1];app.innerHTML=`${notice}<h1>Biodata siswa</h1>${locked?'':`<div class="actions"><button id="template" class="secondary">Download Template Excel</button><button id="import">Import Excel</button><input id="excelFile" type="file" accept=".xlsx,.xls" hidden></div><p class="muted">Satu siswa per file. Gunakan data fiktif saja.</p>`}<p>Status: <b>${status}</b> · Bagian ${step+1} dari ${groups.length}</p><progress max="${groups.length}" value="${step+1}"></progress><div class="steps">${groups.map((g,i)=>`<button class="${i===step?'':'secondary'}" data-step="${i}">${i+1}. ${g[0]}</button>`).join('')}</div><section><h2>${groups[step][0]}</h2><div class="grid">${fields.map(f=>`<label>${esc(f)}${required.includes(f)?' *':''}${f==='Jenis kelamin'?`<select data-field="${esc(f)}" ${locked?'disabled':''}><option value="">Pilih</option>${['Laki-laki','Perempuan'].map(v=>`<option ${data[f]===v?'selected':''}>${v}</option>`).join('')}</select>`:`<input data-field="${esc(f)}" type="${f.startsWith('Tanggal')?'date':/^(Tinggi badan|Berat badan)/.test(f)?'number':'text'}" value="${esc(data[f])}" ${locked?'readonly':''}>`}</label>`).join('')}</div><div class="actions"><button id="prev" class="secondary" ${step===0?'hidden':''}>Sebelumnya</button><button id="next" ${step===groups.length-1?'hidden':''}>Selanjutnya</button>${locked?'':'<button id="draft" class="secondary">Simpan draf demo</button><button id="send">Kirim demo</button>'}</div><p id="msg" role="status"></p></section>`;if(!locked){document.querySelector('#template').onclick=downloadTemplate;document.querySelector('#import').onclick=()=>document.querySelector('#excelFile').click();document.querySelector('#excelFile').onchange=async e=>{try{if(!e.target.files[0])return;save();const imported=await importExcel(e.target.files[0]);if(!confirm('Ganti biodata saat ini dengan isi Excel?'))return;data={...data,...imported};step=0;form();document.querySelector('#msg').textContent='Import berhasil. Periksa kembali semua kolom, khususnya tanggal dan nomor identitas.'}catch(err){document.querySelector('#msg').textContent=err.message}}}document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{save();step=Number(b.dataset.step);form()});document.querySelector('#prev').onclick=()=>{save();step--;form()};document.querySelector('#next').onclick=()=>{save();step++;form()};if(!locked){document.querySelector('#draft').onclick=()=>{save();document.querySelector('#msg').textContent='Draf tersimpan sementara di tab ini.'};document.querySelector('#send').onclick=()=>{save();const missing=required.filter(f=>!data[f]?.trim());if(missing.length){document.querySelector('#msg').textContent='Lengkapi: '+missing.join(', ');return}status='Dikirim';form()}}}function admin(){app.innerHTML=`${notice}<h1>Dashboard administrator</h1><div class="grid"><section><p>Biodata masuk</p><h2>${status==='Draf'?0:1}</h2></section><section><p>Terverifikasi</p><h2>${status==='Terverifikasi'?1:0}</h2></section></div><section><h2>Daftar pendaftar</h2>${status==='Draf'?'<p>Belum ada biodata demo yang dikirim.</p>':`<table><tr><th>Nama siswa</th><th>Status</th></tr><tr><td>${esc(data['Nama lengkap'])}</td><td>${status}</td></tr></table><p><button id="review">Periksa biodata</button></p>`}</section>`;document.querySelector('#review')?.addEventListener('click',()=>{app.innerHTML=`${notice}<section><h2>Periksa biodata</h2><div class="grid">${groups.flatMap(g=>g[1]).map(f=>`<div><b>${esc(f)}</b><p>${esc(data[f]||'—')}</p></div>`).join('')}</div><div class="actions"><button id="approve">Verifikasi</button><button id="fix" class="secondary">Minta perbaikan</button></div></section>`;document.querySelector('#approve').onclick=()=>{status='Terverifikasi';admin()};document.querySelector('#fix').onclick=()=>{status='Perlu perbaikan';admin()}})}exit.onclick=landing;landing();
+/* =====================================================================
+   app.js — Portal biodata siswa (MODE DEMO: data hanya di memori tab)
+   Bergantung pada fields.js (skema) dan excel.js (template / impor).
+   ===================================================================== */
+const app = document.querySelector('#app'), exitBtn = document.querySelector('#exit');
+
+/* ---------------- State ---------------- */
+let data = {};            // isian formulir (kunci dari fields.js)
+let files = {};           // {doc_kk: File, ...} — hanya di memori
+let errors = {};          // {kunci: pesan} hasil validasi terakhir
+let step = 0;
+let status = 'Draf';      // Draf → Dikirim → Terverifikasi | Perlu perbaikan
+let adminNote = '';       // catatan perbaikan dari admin
+let flagged = new Set();  // dokumen yang diminta diganti
+let docOk = {};           // centang pemeriksaan dokumen oleh admin
+let flash = '';           // pesan sekali tampil
+let role = null;
+const urls = {};          // object URL pratinjau file
+
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const notice = '<p class="notice">MODE DEMO — gunakan data fiktif saja. Data dan file hanya berada di memori tab dan hilang saat halaman dimuat ulang.</p>';
+const isLocked = () => status === 'Dikirim' || status === 'Terverifikasi';
+const fmtSize = n => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+const badge = s => `<span class="badge ${s.replace(/\s/g, '-').toLowerCase()}">${esc(s)}</span>`;
+
+function docUrl(key) {
+  if (!files[key]) return '';
+  if (!urls[key] || urls[key].file !== files[key]) {
+    if (urls[key]) URL.revokeObjectURL(urls[key].href);
+    urls[key] = { file: files[key], href: URL.createObjectURL(files[key]) };
+  }
+  return urls[key].href;
+}
+
+/* ---------------- Wilayah (provinsi → kelurahan) dari API publik ---------------- */
+const REGION_API = 'https://emsifa.github.io/api-wilayah-indonesia/api';
+const REGION_KEYS = ['provinsi', 'kabupaten', 'kecamatan', 'kelurahan'];
+const regionCache = {};
+let regionFail = false; // jika API tak terjangkau, kolom berubah jadi isian teks
+
+function regionState(level) {
+  let url = REGION_API + '/provinces.json';
+  if (level > 0) {
+    const ps = regionState(level - 1);
+    if (ps.state !== 'ready') return { state: ps.state === 'loading' ? 'loading' : 'wait' };
+    const parent = ps.items.find(i => i.name === data[REGION_KEYS[level - 1]]);
+    if (!parent) return { state: 'wait' };
+    url = `${REGION_API}/${['', 'regencies', 'districts', 'villages'][level]}/${parent.id}.json`;
+  }
+  const c = regionCache[url];
+  if (c && c.items) return { state: 'ready', items: c.items };
+  if (!c) {
+    regionCache[url] = {};
+    fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(items => { regionCache[url].items = items; refreshIfRegion(); })
+      .catch(() => { regionFail = true; refreshIfRegion(); });
+  }
+  return { state: 'loading' };
+}
+const refreshIfRegion = () => { if (role === 'student' && SECTIONS[step].id === 'tinggal') form(); };
+
+/* ---------------- Pembuat kontrol per kolom ---------------- */
+function optionsHtml(list, selected, placeholder = 'Pilih') {
+  const known = list.includes(selected) || !selected;
+  return `<option value="">${esc(placeholder)}</option>` +
+    list.map(o => `<option value="${esc(o)}" ${o === selected ? 'selected' : ''}>${esc(o)}</option>`).join('') +
+    (known ? '' : `<option value="${esc(selected)}" selected>${esc(selected)}</option>`);
+}
+
+function controlHtml(f, id, locked) {
+  const v = data[f.key] ?? '';
+  const dis = locked ? 'disabled' : '';
+  const common = `id="${id}" data-key="${f.key}" ${dis}`;
+  if (f.type === 'select') return `<select ${common}>${optionsHtml(f.options, v)}</select>`;
+  if (f.type === 'textarea') {
+    const copy = f.copyFrom && !locked ? `<button type="button" class="link" data-action="copy" data-key="${f.key}" data-from="${f.copyFrom}">Samakan dengan alamat siswa</button>` : '';
+    return `<textarea ${common} rows="3" maxlength="300">${esc(v)}</textarea>${copy}`;
+  }
+  if (f.type === 'date') {
+    const dv = data[f.key] || blankDate();
+    const [y0, y1] = f.years;
+    const years = []; for (let y = y1; y >= y0; y--) years.push(y);
+    const days = []; for (let d = 1; d <= daysIn(dv.y, dv.m); d++) days.push(d);
+    const opt = (list, sel, ph, label) => `<option value="">${ph}</option>` + list.map((x, i) => { const val = label ? i + 1 : x; return `<option value="${val}" ${String(val) === String(sel) ? 'selected' : ''}>${label ? x : val}</option>`; }).join('');
+    return `<div class="date3" role="group" aria-label="${esc(f.label)}">
+      <select id="${id}" data-date="${f.key}" data-part="y" aria-label="Tahun" ${dis}>${opt(years, dv.y, 'TAHUN')}</select>
+      <select data-date="${f.key}" data-part="m" aria-label="Bulan" ${dis}>${opt(MONTHS, dv.m, 'BULAN', true)}</select>
+      <select data-date="${f.key}" data-part="d" aria-label="Tanggal" ${dis}>${opt(days, dv.d, 'TANGGAL')}</select></div>
+      <p class="hint">${dateText(dv) ? 'Terpilih: ' + esc(dateText(dv)) : 'Format: TAHUN/BULAN/TANGGAL, contoh 2000/OKTOBER/19'}</p>`;
+  }
+  if (f.type === 'region') {
+    if (regionFail) return `<input ${common} type="text" value="${esc(v)}" placeholder="Ketik manual">`;
+    const rs = regionState(f.level);
+    if (rs.state === 'ready') return `<select id="${id}" data-region="${f.level}" ${dis}>${optionsHtml(rs.items.map(i => i.name), v)}</select>`;
+    const ph = rs.state === 'loading' ? 'Memuat…' : 'Pilih ' + SECTIONS[1].fields[f.level - 1].label.toLowerCase() + ' dahulu';
+    return `<select id="${id}" disabled><option>${esc(ph)}</option></select>`;
+  }
+  // text | tel | number
+  const attrs = [
+    `type="${f.type === 'number' ? 'number' : f.type === 'tel' ? 'tel' : 'text'}"`,
+    f.type === 'number' ? `min="${f.min}" max="${f.max}" step="${f.step || 1}" inputmode="${f.step ? 'decimal' : 'numeric'}"` : '',
+    f.digits ? `inputmode="numeric" maxlength="${f.digits}" data-digits="1"` : '',
+    f.list ? `list="dl_${f.key}"` : '',
+    f.type === 'text' && !f.digits ? 'maxlength="100"' : '',
+    'autocomplete="off"',
+  ].join(' ');
+  const input = `<input ${common} ${attrs} value="${esc(v)}">`;
+  const list = f.list ? `<datalist id="dl_${f.key}">${f.list.map(o => `<option value="${esc(o)}">`).join('')}</datalist>` : '';
+  return (f.suffix ? `<div class="suffix">${input}<span>${esc(f.suffix)}</span></div>` : input) + list;
+}
+
+function fieldHtml(f, locked) {
+  if (f.show && !f.show(data)) return '';
+  const id = 'f_' + f.key, err = errors[f.key];
+  const req = typeof f.req === 'function' ? f.req(data) : f.req;
+  return `<div class="field${f.wide ? ' wide' : ''}${f.type === 'date' ? ' span2' : ''}${err ? ' has-error' : ''}" data-field="${f.key}">
+    <label for="${id}">${esc(f.label)}${req ? ' <span class="req">*</span>' : ''}</label>
+    ${controlHtml(f, id, locked)}
+    ${f.hint && f.type !== 'date' ? `<p class="hint">${esc(f.hint)}</p>` : ''}
+    <p class="error" ${err ? '' : 'hidden'}>${esc(err || '')}</p></div>`;
+}
+
+function docsHtml(locked) {
+  const cards = DOCS.map(doc => {
+    const file = files[doc.key], err = errors[doc.key], isImg = file && /^image\//.test(file.type);
+    const preview = !file ? '' : isImg
+      ? `<img class="thumb" src="${docUrl(doc.key)}" alt="Pratinjau ${esc(doc.label)}">`
+      : `<div class="thumb pdf">PDF</div>`;
+    return `<div class="doc${err ? ' has-error' : ''}${flagged.has(doc.key) ? ' flagged' : ''}" data-field="${doc.key}">
+      <h3>${esc(doc.label)} <span class="req">*</span></h3>
+      <p class="hint">${doc.types.join(', ').toUpperCase()} · maks. ${doc.max / 1024 / 1024} MB${doc.hint ? ' · ' + esc(doc.hint) : ''}</p>
+      ${flagged.has(doc.key) ? '<p class="error">Admin meminta dokumen ini diganti.</p>' : ''}
+      <div class="docrow">${preview}<div>${file ? `<b>${esc(file.name)}</b><br><small class="nocaps">${fmtSize(file.size)}</small>` : '<span class="muted">Belum ada file</span>'}</div></div>
+      ${locked ? '' : `<input type="file" id="in_${doc.key}" data-doc="${doc.key}" accept="${doc.types.map(t => '.' + t).join(',')}" hidden>
+      <div class="actions"><button type="button" class="secondary" data-action="pick" data-key="${doc.key}">${file ? 'Ganti file' : 'Pilih file'}</button>${file ? `<button type="button" class="secondary" data-action="unpick" data-key="${doc.key}">Hapus</button>` : ''}</div>`}
+      <p class="error" ${err ? '' : 'hidden'}>${esc(err || '')}</p></div>`;
+  }).join('');
+  const consent = `<div class="consent${errors.setuju ? ' has-error' : ''}" data-field="setuju"><label class="check"><input type="checkbox" data-key="setuju" ${data.setuju ? 'checked' : ''} ${locked ? 'disabled' : ''}>
+    <span>Saya menyatakan bahwa data dan dokumen yang diunggah adalah benar, dan menyetujui pemrosesan data untuk administrasi madrasah.</span></label>
+    <p class="error" ${errors.setuju ? '' : 'hidden'}>${esc(errors.setuju || '')}</p></div>`;
+  return `<div class="docs">${cards}</div>${consent}`;
+}
+
+/* ---------------- Halaman: landing ---------------- */
+function landing() {
+  role = null; exitBtn.hidden = true;
+  app.innerHTML = `<div class="landing"><div class="hero"><span class="eyebrow">LAYANAN DIGITAL MADRASAH</span><h1>Pendaftaran<br>Biodata Siswa</h1><p>Selamat datang di portal administrasi MIS Al-Husna. Lengkapi biodata siswa dengan mudah dan terstruktur.</p><p>01 &nbsp; Masuk ke portal<br>02 &nbsp; Lengkapi biodata &amp; unggah dokumen<br>03 &nbsp; Kirim dan tunggu verifikasi</p></div>
+  <div class="auth"><span class="eyebrow" style="color:#856325">PORTAL PENDAFTAR</span><h2 style="margin-top:16px">Selamat datang</h2><p class="muted">Pilih akses untuk mencoba tampilan aplikasi.</p>${notice}
+  <button class="full" id="student">Masuk sebagai pendaftar demo</button><button class="full secondary" id="admin">Masuk sebagai admin demo</button><p class="muted">Login akun sungguhan belum aktif.</p></div></div>`;
+  document.querySelector('#student').onclick = () => { role = 'student'; exitBtn.hidden = false; step = 0; form(); };
+  document.querySelector('#admin').onclick = () => { role = 'admin'; exitBtn.hidden = false; adminHome(); };
+}
+
+/* ---------------- Halaman: formulir pendaftar ---------------- */
+const stepHasError = i => {
+  const s = SECTIONS[i];
+  return s.docs ? DOCS.some(d => errors[d.key]) || !!errors.setuju : s.fields.some(f => errors[f.key]);
+};
+
+function form() {
+  role = 'student';
+  const locked = isLocked(), sec = SECTIONS[step], last = step === SECTIONS.length - 1;
+  const nErr = Object.keys(errors).length;
+  const banner = status === 'Perlu perbaikan' && (adminNote || flagged.size)
+    ? `<div class="banner warn"><b>Catatan dari admin:</b> ${esc(adminNote || '—')}${flagged.size ? `<br>Dokumen yang perlu diganti: ${[...flagged].map(k => esc(DOCS.find(d => d.key === k).label)).join(', ')}` : ''}</div>`
+    : status === 'Dikirim' ? '<div class="banner ok">Biodata sudah dikirim dan menunggu verifikasi admin. Isian dikunci selama proses verifikasi.</div>'
+    : status === 'Terverifikasi' ? '<div class="banner ok">Biodata Anda telah <b>terverifikasi</b>. Terima kasih.</div>' : '';
+  app.innerHTML = `${notice}<h1>Biodata siswa</h1>${banner}
+    ${locked ? '' : `<div class="actions"><button type="button" id="template" class="secondary">Download Template Excel</button><button type="button" id="import">Import Excel</button><input id="excelFile" type="file" accept=".xlsx,.xls" hidden></div>
+    <p class="muted">Satu siswa per file. Impor Excel hanya mengisi data teks; dokumen tetap diunggah manual. Gunakan data fiktif saja.</p>`}
+    <p>Status: ${badge(status)} · Bagian ${step + 1} dari ${SECTIONS.length}</p>
+    <progress max="${SECTIONS.length}" value="${step + 1}"></progress>
+    <div class="steps">${SECTIONS.map((s, i) => `<button type="button" class="${i === step ? '' : 'secondary'}${stepHasError(i) ? ' haserr' : ''}" data-step="${i}">${i + 1}. ${esc(s.title)}</button>`).join('')}</div>
+    ${nErr ? `<div class="banner err" role="alert">Masih ada <b>${nErr}</b> isian yang belum benar. Bagian bertanda merah perlu diperbaiki.</div>` : ''}
+    <section><h2>${esc(sec.title)}</h2>
+      ${sec.docs ? docsHtml(locked) : `<div class="grid">${sec.fields.map(f => fieldHtml(f, locked)).join('')}</div>`}
+      <div class="actions">
+        <button type="button" class="secondary" data-action="prev" ${step === 0 ? 'hidden' : ''}>Sebelumnya</button>
+        <button type="button" data-action="next" ${last ? 'hidden' : ''}>Selanjutnya</button>
+        ${locked ? '' : `<button type="button" class="secondary" data-action="draft">Simpan draf demo</button>${last ? '<button type="button" data-action="send">Kirim untuk verifikasi</button>' : ''}`}
+      </div>
+      <p id="msg" role="status">${esc(flash)}</p></section>`;
+  flash = '';
+}
+
+function goStep(i) { step = i; form(); window.scrollTo({ top: 0 }); }
+
+function clearError(key) {
+  if (!errors[key]) return;
+  delete errors[key];
+  const box = document.querySelector(`[data-field="${key}"]`);
+  if (box) { box.classList.remove('has-error'); const p = box.querySelector('.error'); if (p) p.hidden = true; }
+}
+
+async function pickFile(key, file) {
+  const doc = DOCS.find(d => d.key === key), msg = await checkFile(file, doc);
+  if (msg) { errors[key] = msg; flash = ''; form(); return; }
+  files[key] = file; flagged.delete(key); delete errors[key]; form();
+}
+
+function submitForm() {
+  errors = validateAll(data, files);
+  flagged.forEach(k => { if (!errors[k]) errors[k] = 'Ganti dokumen ini sesuai catatan admin.'; });
+  const keys = Object.keys(errors);
+  if (keys.length) {
+    const first = SECTIONS.findIndex((_, i) => stepHasError(i));
+    flash = 'Periksa kembali isian yang ditandai merah.';
+    step = first < 0 ? step : first; form();
+    document.querySelector('.has-error')?.scrollIntoView({ block: 'center' });
+    return;
+  }
+  status = 'Dikirim'; adminNote = ''; flagged = new Set(); errors = {};
+  step = 0; form(); window.scrollTo({ top: 0 });
+}
+
+/* ---------------- Event: formulir ---------------- */
+app.addEventListener('input', e => {
+  const el = e.target, k = el.dataset.key;
+  if (!k || el.tagName === 'SELECT' || el.type === 'checkbox') return;
+  if (el.dataset.digits) el.value = el.value.replace(/\D/g, '');
+  data[k] = el.value; clearError(k);
+});
+
+app.addEventListener('change', async e => {
+  const el = e.target;
+  if (el.id === 'excelFile') return importFromInput(el);
+  if (el.dataset.doc) { if (el.files[0]) await pickFile(el.dataset.doc, el.files[0]); return; }
+  if (el.dataset.date) {
+    const k = el.dataset.date, dv = { ...(data[k] || blankDate()), [el.dataset.part]: el.value };
+    if (dv.d && +dv.d > daysIn(dv.y, dv.m)) dv.d = '';
+    data[k] = dv; clearError(k); return form();
+  }
+  if (el.dataset.region != null) {
+    const lv = +el.dataset.region; data[REGION_KEYS[lv]] = el.value;
+    REGION_KEYS.slice(lv + 1).forEach(k => { data[k] = ''; });
+    clearError(REGION_KEYS[lv]); return form();
+  }
+  const k = el.dataset.key;
+  if (!k) return;
+  if (el.type === 'checkbox') { data[k] = el.checked; clearError(k); return; }
+  data[k] = el.value; clearError(k);
+  if (FIELD[k]?.rerender) form();
+});
+
+app.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const act = b.dataset.action;
+  if (b.dataset.step != null) return goStep(+b.dataset.step);
+  if (act === 'prev') return goStep(step - 1);
+  if (act === 'next') return goStep(step + 1);
+  if (act === 'draft') { flash = 'Draf tersimpan sementara di tab ini.'; return form(); }
+  if (act === 'send') return submitForm();
+  if (act === 'pick') return document.querySelector('#in_' + b.dataset.key).click();
+  if (act === 'unpick') { delete files[b.dataset.key]; return form(); }
+  if (act === 'copy') { data[b.dataset.key] = data[b.dataset.from] || ''; clearError(b.dataset.key); return form(); }
+  if (b.id === 'template') return downloadTemplate();
+  if (b.id === 'import') return document.querySelector('#excelFile').click();
+  adminClick(b);
+});
+
+async function importFromInput(input) {
+  const file = input.files[0]; input.value = '';
+  try {
+    if (!file) return;
+    const res = await importExcel(file);
+    if (!confirm('Ganti biodata saat ini dengan isi Excel?')) return;
+    data = { ...data, ...res.data }; errors = {}; step = 0;
+    flash = 'Import berhasil. Periksa kembali semua kolom, khususnya tanggal dan nomor identitas.' + (res.warnings.length ? ' Dilewati: ' + res.warnings.join('; ') : '');
+    form();
+  } catch (err) { flash = err.message; form(); }
+}
+
+/* ---------------- Halaman: admin ---------------- */
+function adminHome() {
+  role = 'admin';
+  const r = resolveData(data), has = status !== 'Draf';
+  app.innerHTML = `${notice}<h1>Dashboard administrator</h1>
+    <div class="grid"><section><p>Biodata masuk</p><h2>${has ? 1 : 0}</h2></section><section><p>Menunggu verifikasi</p><h2>${status === 'Dikirim' ? 1 : 0}</h2></section><section><p>Terverifikasi</p><h2>${status === 'Terverifikasi' ? 1 : 0}</h2></section></div>
+    <section><h2>Daftar pendaftar</h2>${!has ? '<p>Belum ada biodata demo yang dikirim.</p>' :
+      `<div class="scroll"><table><tr><th>Nama siswa</th><th>NIS / NISN</th><th>Kelas</th><th>Status</th><th></th></tr>
+      <tr><td>${esc(r.nama)}</td><td>${esc(r.nis)}</td><td>${esc(r.kelas)}</td><td>${badge(status)}</td><td><button type="button" data-action="review">Periksa biodata</button></td></tr></table></div>`}</section>`;
+}
+
+function reviewValue(f, v) {
+  if (isDateField(f)) return dateText(v) || '—';
+  return String(v ?? '').trim() || '—';
+}
+
+function adminReview() {
+  const r = resolveData(data), copied = data.wali_pilihan !== WALI_LAIN;
+  const sections = SECTIONS.filter(s => !s.docs).map(s => {
+    const rows = s.fields.filter(f => {
+      if (copied && f.key.startsWith('wali_') && f.key !== 'wali_pilihan') return !isEmpty(f, r[f.key]);
+      return !f.show || f.show(data);
+    }).map(f => `<div class="${f.wide ? 'wide' : ''}"><small class="nocaps">${esc(f.label)}</small><p>${esc(reviewValue(f, r[f.key]))}</p></div>`).join('');
+    return `<section><h2>${esc(s.title)}</h2><div class="grid">${rows}</div></section>`;
+  }).join('');
+  const editable = status === 'Dikirim';
+  const docs = DOCS.map(d => {
+    const file = files[d.key], isImg = file && /^image\//.test(file.type);
+    return `<div class="doc"><h3>${esc(d.label)}</h3>
+      ${isImg ? `<a href="${docUrl(d.key)}" target="_blank" rel="noopener"><img class="thumb big" src="${docUrl(d.key)}" alt="${esc(d.label)}"></a>` : `<div class="thumb pdf">PDF</div>`}
+      <p><b>${esc(file.name)}</b> · ${fmtSize(file.size)}<br><a href="${docUrl(d.key)}" target="_blank" rel="noopener">Buka dokumen</a></p>
+      ${editable ? `<label class="check"><input type="checkbox" data-ok="${d.key}" ${docOk[d.key] ? 'checked' : ''}><span>Dokumen sesuai dengan data</span></label>` : ''}</div>`;
+  }).join('');
+  app.innerHTML = `${notice}<p><button type="button" class="secondary" data-action="back">← Kembali</button></p><h1>Periksa biodata</h1><p>Status: ${badge(status)}</p>
+    ${sections}<section><h2>Dokumen</h2><div class="docs">${docs}</div></section>
+    ${editable ? `<section><h2>Keputusan verifikasi</h2>
+      <label for="note">Catatan perbaikan (wajib jika meminta perbaikan; dokumen yang tidak dicentang otomatis diminta diganti)</label>
+      <textarea id="note" rows="3" maxlength="500">${esc(adminNote)}</textarea>
+      <div class="actions"><button type="button" data-action="approve">Verifikasi</button><button type="button" class="secondary" data-action="fix">Minta perbaikan</button></div>
+      <p id="msg" role="status">${esc(flash)}</p></section>` : ''}`;
+  flash = '';
+}
+
+function adminClick(b) {
+  const act = b.dataset.action;
+  if (act === 'review') { docOk = {}; return adminReview(); }
+  if (act === 'back') return adminHome();
+  const noteEl = document.querySelector('#note');
+  if (noteEl) adminNote = noteEl.value.trim(); // jangan hilang saat tampilan dimuat ulang
+  if (act === 'approve') {
+    if (!DOCS.every(d => docOk[d.key])) { flash = 'Centang semua dokumen yang sudah diperiksa sebelum memverifikasi.'; return adminReview(); }
+    status = 'Terverifikasi'; adminNote = ''; flagged = new Set(); return adminHome();
+  }
+  if (act === 'fix') {
+    const note = adminNote, bad = DOCS.filter(d => !docOk[d.key]).map(d => d.key);
+    if (!note && !bad.length) { flash = 'Isi catatan perbaikan.'; return adminReview(); }
+    status = 'Perlu perbaikan'; adminNote = note; flagged = new Set(bad); return adminHome();
+  }
+}
+app.addEventListener('change', e => { if (e.target.dataset.ok) docOk[e.target.dataset.ok] = e.target.checked; });
+
+exitBtn.onclick = landing;
+landing();
