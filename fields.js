@@ -165,7 +165,7 @@ function resolveData(d) {
 }
 
 /* ---------- Validasi seluruh isian. Mengembalikan {kunci: pesan} ---------- */
-function validateAll(d, files) {
+function validateAll(d, files, kelasOptions=OPT.kelas) {
   const err = {};
   const needs = f => (typeof f.req === 'function' ? f.req(d) : !!f.req);
   ALL_FIELDS.forEach(f => {
@@ -183,7 +183,7 @@ function validateAll(d, files) {
       return;
     }
     const s = String(v).trim();
-    if (f.type === 'select' && !f.options.includes(s)) { err[f.key] = 'Pilihan tidak valid.'; return; }
+    if (f.type === 'select' && !(f.key==='kelas'?kelasOptions:f.options).includes(s)) { err[f.key] = 'Pilihan tidak valid.'; return; }
     if (f.type === 'number') {
       const n = Number(s);
       if (!Number.isFinite(n) || n < f.min || n > f.max) { err[f.key] = `Isi angka ${f.min}–${f.max}.`; return; }
