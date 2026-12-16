@@ -58,4 +58,4 @@ button{transition:filter .15s,box-shadow .15s}button:hover{filter:brightness(1.0
 @media(max-width:700px){.premium-login{margin:20px auto}.premium-login .auth{padding:28px}.hero-motto{margin-top:20px}}
 
 /* Identity watermarks */
-body{position:relative;isolation:isolate}body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:url("logo-alhusna.webp") center/ min(65vw,640px) auto no-repeat;opacity:.08}.hero::after{background-image:url("logo-kemenag.webp");width:65%;height:68%;right:0;bottom:-4%;opacity:.20}.admin-sidebar{position:sticky}@media(max-width:760px){.admin-sidebar{position:static}body::before{background-size:85vw auto}}
+body{position:relative;isolation:isolate}body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:url("logo-alhusna.webp.png") center/ min(65vw,640px) auto no-repeat;opacity:.08}.hero::after{background-image:url("logo-kemenag.webp.png");width:65%;height:68%;right:0;bottom:-4%;opacity:.20}.admin-sidebar{position:sticky}@media(max-width:760px){.admin-sidebar{position:static}body::before{background-size:85vw auto}}
