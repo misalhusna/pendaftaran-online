@@ -167,7 +167,7 @@ function form() {
     ? `<div class="banner warn"><b>Catatan dari admin:</b> ${esc(adminNote || '—')}${flagged.size ? `<br>Dokumen yang perlu diganti: ${[...flagged].map(k => esc(DOCS.find(d => d.key === k).label)).join(', ')}` : ''}</div>`
     : status === 'Dikirim' ? '<div class="banner ok">Biodata sudah dikirim dan menunggu verifikasi admin. Isian dikunci selama proses verifikasi.</div>'
     : status === 'Terverifikasi' ? '<div class="banner ok">Biodata Anda telah <b>terverifikasi</b>. Terima kasih.</div>' : '';
-  app.innerHTML = `${notice}<h1>Biodata siswa</h1>${banner}
+  app.innerHTML = `${notice}<h1>Biodata siswa</h1><p>Sekolah: <b>${esc(schoolName(schoolId))}</b></p>${banner}
     ${locked ? '' : `<div class="actions"><button type="button" id="template" class="secondary">Download Template Excel</button><button type="button" id="import">Import Excel</button><input id="excelFile" type="file" accept=".xlsx,.xls" hidden></div>
     <p class="muted">Satu siswa per file. Impor Excel hanya mengisi data teks; dokumen tetap diunggah manual. Gunakan data fiktif saja.</p>`}
     <p>Status: ${badge(status)} · Bagian ${step + 1} dari ${SECTIONS.length}</p>
@@ -274,24 +274,29 @@ async function importFromInput(input) {
 }
 
 /* ---------------- Halaman: admin ---------------- */
-let adminMenu='dashboard', adminRows=[];
-const adminMenus=[['dashboard','Dashboard'],['all','Seluruh pendaftaran'],['Dikirim','Menunggu verifikasi'],['Terverifikasi','Terverifikasi'],['Perlu perbaikan','Perlu perbaikan'],['Draf','Draf pendaftaran']];
+let adminMenu='dashboard', adminRows=[], schools=[], schoolId=null, adminSchool='';
+const schoolName=id=>schools.find(x=>x.id===id)?.name||'Belum ditentukan';
+const schoolOptions=()=>schools.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' — '+esc(x.npsn)+'</option>').join('');
+const adminMenus=[['dashboard','Dashboard'],['schools','Data sekolah'],['all','Seluruh pendaftaran'],['Dikirim','Menunggu verifikasi'],['Terverifikasi','Terverifikasi'],['Perlu perbaikan','Perlu perbaikan'],['Draf','Draf pendaftaran']];
 function adminShell(content){
- return '<div class="admin-layout"><aside class="admin-sidebar"><small>ADMINISTRATOR</small><h2>MIS Al-Husna</h2><nav>'+adminMenus.map(([key,label])=>'<button type="button" data-menu="'+esc(key)+'" class="'+(adminMenu===key?'active':'')+'">'+esc(label)+(key==='dashboard'?'':' <span>'+adminRows.filter(r=>key==='all'||r.status===key).length+'</span>')+'</button>').join('')+'</nav></aside><div class="admin-content">'+notice+content+'</div></div>';
+ return '<div class="admin-layout"><aside class="admin-sidebar"><small>ADMINISTRATOR</small><h2>Portal Multi-Sekolah</h2><nav>'+adminMenus.map(([key,label])=>'<button type="button" data-menu="'+esc(key)+'" class="'+(adminMenu===key?'active':'')+'">'+esc(label)+(key==='dashboard'?'':' <span>'+adminRows.filter(r=>key==='all'||r.status===key).length+'</span>')+'</button>').join('')+'</nav></aside><div class="admin-content">'+notice+content+'</div></div>';
 }
 function bindAdminNav(){app.querySelectorAll('[data-menu]').forEach(b=>b.onclick=()=>{adminMenu=b.dataset.menu;adminHome();});}
 async function adminHome(){
  role='admin'; app.innerHTML=notice+'<p>Memuat data...</p>';
- try{adminRows=await checked(db.from('applications').select('id,biodata,status,created_at').order('created_at',{ascending:false}));renderAdminList();}catch(e){app.textContent=e.message;}
+ try{adminRows=await checked(db.from('applications').select('id,biodata,status,created_at,school_id').order('created_at',{ascending:false}));schools=await checked(db.from('schools').select('*').order('name'));if(adminMenu==='schools')renderSchools();else renderAdminList();}catch(e){app.textContent=e.message;}
+}
+function renderSchools(){
+ app.innerHTML=adminShell('<h1>Master data sekolah</h1><section><form id="school-form"><label>Nama sekolah<input name="name" required></label><label>NPSN<input name="npsn" pattern="[0-9]{8}" required></label><label>Jenjang<select name="level">'+['RA','TK','SD','MI','SMP','MTs','SMA','MA','SMK','Lainnya'].map(x=>'<option>'+x+'</option>').join('')+'</select></label><label>Alamat<input name="address"></label><button>Tambah sekolah</button><p id="school-msg"></p></form></section><section>'+schools.map(x=>'<p><b>'+esc(x.name)+'</b> — '+esc(x.npsn)+' — '+esc(x.level)+' <button data-school="'+esc(x.id)+'">Lihat siswa</button></p>').join('')+'</section>');bindAdminNav();app.querySelectorAll('[data-school]').forEach(b=>b.onclick=()=>{adminSchool=b.dataset.school;adminMenu='all';renderAdminList();});document.querySelector('#school-form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{await checked(db.from('schools').insert(Object.fromEntries(f)));adminHome();}catch(err){document.querySelector('#school-msg').textContent=err.message;}};
 }
 function renderAdminList(){
  const label=adminMenus.find(m=>m[0]===adminMenu)?.[1]||'Dashboard';
  const rows=adminRows.filter(r=>['all','dashboard'].includes(adminMenu)||r.status===adminMenu);
  const stats=adminMenu==='dashboard'?'<div class="admin-stats">'+adminMenus.slice(1).map(([key,title])=>'<button type="button" data-menu="'+esc(key)+'"><small>'+esc(title)+'</small><strong>'+adminRows.filter(r=>key==='all'||r.status===key).length+'</strong></button>').join('')+'</div>':'';
- app.innerHTML=adminShell('<h1>'+esc(label)+'</h1>'+stats+'<section><h2>Data pendaftaran</h2><div class="admin-filters"><input id="admin-search" placeholder="Cari nama siswa" aria-label="Cari nama siswa"><select id="admin-class" aria-label="Filter kelas"><option value="">Semua kelas</option>'+OPT.kelas.map(k=>'<option>'+esc(k)+'</option>').join('')+'</select></div><div class="admin-table"><table><thead><tr><th>Nama siswa</th><th>Kelas</th><th>Tanggal</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="admin-rows"></tbody></table></div></section>');
- bindAdminNav();
- function draw(){const q=document.querySelector('#admin-search').value.toLowerCase(),k=document.querySelector('#admin-class').value;const filtered=rows.filter(r=>String(r.biodata.nama||'').toLowerCase().includes(q)&&(!k||r.biodata.kelas===k));document.querySelector('#admin-rows').innerHTML=filtered.map(r=>'<tr><td>'+esc(r.biodata.nama||'Belum diisi')+'</td><td>'+esc(r.biodata.kelas||'—')+'</td><td>'+esc(new Date(r.created_at).toLocaleDateString('id-ID'))+'</td><td>'+badge(r.status)+'</td><td><button type="button" data-review="'+esc(r.id)+'">Periksa</button></td></tr>').join('')||'<tr><td colspan="5">Belum ada data yang sesuai.</td></tr>';app.querySelectorAll('[data-review]').forEach(b=>b.onclick=async()=>{try{await loadApplication(b.dataset.review);adminReview();}catch(e){alert(e.message);}});}
- document.querySelector('#admin-search').oninput=draw;document.querySelector('#admin-class').onchange=draw;draw();
+ app.innerHTML=adminShell('<h1>'+esc(label)+'</h1>'+stats+'<section><h2>Data pendaftaran</h2><div class="admin-filters"><select id="admin-school"><option value="">Pilih sekolah</option><option value="legacy">Belum ditentukan</option>'+schoolOptions()+'</select><input id="admin-search" placeholder="Cari nama siswa" aria-label="Cari nama siswa"><select id="admin-class" aria-label="Filter kelas"><option value="">Semua kelas</option>'+OPT.kelas.map(k=>'<option>'+esc(k)+'</option>').join('')+'</select></div><div class="admin-table"><table><thead><tr><th>Nama siswa</th><th>Kelas</th><th>Tanggal</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="admin-rows"></tbody></table></div></section>');
+ bindAdminNav();document.querySelector('#admin-school').value=adminSchool;
+ function draw(){const q=document.querySelector('#admin-search').value.toLowerCase(),k=document.querySelector('#admin-class').value;const selected=document.querySelector('#admin-school').value;adminSchool=selected;const filtered=rows.filter(r=>selected&&(selected==='legacy'?!r.school_id:r.school_id===selected)).filter(r=>String(r.biodata.nama||'').toLowerCase().includes(q)&&(!k||r.biodata.kelas===k));document.querySelector('#admin-rows').innerHTML=filtered.map(r=>'<tr><td>'+esc(r.biodata.nama||'Belum diisi')+'</td><td>'+esc(r.biodata.kelas||'—')+'</td><td>'+esc(new Date(r.created_at).toLocaleDateString('id-ID'))+'</td><td>'+badge(r.status)+'</td><td><button type="button" data-review="'+esc(r.id)+'">Periksa</button></td></tr>').join('')||'<tr><td colspan="5">Belum ada data yang sesuai.</td></tr>';app.querySelectorAll('[data-review]').forEach(b=>b.onclick=async()=>{try{await loadApplication(b.dataset.review);adminReview();}catch(e){alert(e.message);}});}
+ document.querySelector('#admin-school').onchange=draw;document.querySelector('#admin-search').oninput=draw;document.querySelector('#admin-class').onchange=draw;draw();
 }
 function reviewValue(f, v) {
   if (isDateField(f)) return dateText(v) || '—';
@@ -315,7 +320,7 @@ function adminReview() {
       <p><b>${esc(file?.name || 'Belum tersedia')}</b> · ${file ? fmtSize(file.size) : '—'}<br><a href="${docUrl(d.key)}" target="_blank" rel="noopener">Buka dokumen</a></p>
       ${editable ? `<label class="check"><input type="checkbox" data-ok="${d.key}" ${docOk[d.key] ? 'checked' : ''}><span>Dokumen sesuai dengan data</span></label>` : ''}</div>`;
   }).join('');
-  app.innerHTML = adminShell(`<p><button type="button" class="secondary" data-action="back">← Kembali</button></p><h1>Periksa biodata</h1><p>Status: ${badge(status)}</p>
+  app.innerHTML = adminShell(`<p><button type="button" class="secondary" data-action="back">← Kembali</button></p><h1>Periksa biodata</h1><p>Sekolah: ${esc(schoolName(schoolId))}</p><p>Status: ${badge(status)}</p>
     <nav class="review-nav">${SECTIONS.filter(s=>!s.docs).map(s=>`<a href="#review-${SECTIONS.indexOf(s)}">${esc(s.title)}</a>`).join("")}<a href="#review-docs">Dokumen</a></nav>${sections}<section id="review-docs"><h2>Dokumen</h2><div class="docs">${docs}</div></section>
     ${editable ? `<section><h2>Keputusan verifikasi</h2>
       <label for="note">Catatan perbaikan (wajib jika meminta perbaikan; dokumen yang tidak dicentang otomatis diminta diganti)</label>
@@ -347,9 +352,9 @@ app.addEventListener('change', e => { if (e.target.dataset.ok) docOk[e.target.da
 const db=window.supabase.createClient('https://uompxifhnvdzzhcgeaov.supabase.co','sb_publishable_JlYinzTRletuatCTaOxQFw_IdMzNyjj');
 let currentUser=null, applicationId=null, storedDocs={}, saving=false;
 async function checked(p){const r=await p;if(r.error)throw r.error;return r.data;}
-function resetData(){Object.values(urls).forEach(u=>URL.revokeObjectURL(u.href));Object.keys(urls).forEach(k=>delete urls[k]);data={};files={};errors={};step=0;status='Draf';adminNote='';flagged=new Set();docOk={};storedDocs={};applicationId=null;}
+function resetData(){Object.values(urls).forEach(u=>URL.revokeObjectURL(u.href));Object.keys(urls).forEach(k=>delete urls[k]);data={};files={};errors={};step=0;status='Draf';adminNote='';flagged=new Set();docOk={};storedDocs={};applicationId=null;schoolId=null;}
 async function loadApplication(id){
- resetData();const row=await checked(db.from('applications').select('*').eq('id',id).single());applicationId=row.id;data=row.biodata;status=row.status;adminNote=row.admin_note;flagged=new Set(row.flagged);docOk=row.doc_ok;
+ resetData();const row=await checked(db.from('applications').select('*').eq('id',id).single());applicationId=row.id;schoolId=row.school_id;data=row.biodata;status=row.status;adminNote=row.admin_note;flagged=new Set(row.flagged);docOk=row.doc_ok;
  const bucket=db.storage.from('student-documents');const objects=await checked(bucket.list(id));
  for(const doc of DOCS){const item=objects.find(o=>o.name===doc.key);if(!item)continue;const blob=await checked(bucket.download(id+'/'+doc.key));const ext=blob.type==='application/pdf'?'pdf':blob.type==='image/png'?'png':'jpg';files[doc.key]=new File([blob],doc.key+'.'+ext,{type:blob.type});storedDocs[doc.key]=files[doc.key];}
 }
@@ -357,15 +362,16 @@ async function startSession(user){
  resetData();currentUser=user;exitBtn.hidden=false;
  const membership=await checked(db.from('admin_members').select('user_id').eq('user_id',user.id).maybeSingle());
  if(membership)return adminHome();
- const rows=await checked(db.from('applications').select('id').eq('user_id',user.id).order('created_at',{ascending:false}).limit(1));if(rows.length)await loadApplication(rows[0].id);form();
+ const rows=await checked(db.from('applications').select('id').eq('user_id',user.id).order('created_at',{ascending:false}).limit(1));if(rows.length)await loadApplication(rows[0].id);schools=await checked(db.from('schools').select('*').order('name'));if(!schoolId&&!isLocked())chooseSchool();else form();
 }
-async function saveApplication(nextStatus){
+function chooseSchool(){app.innerHTML=notice+'<section><h1>Pilih sekolah Anda</h1><form id="choose-school"><label>Sekolah<select name="school" required><option value="">Pilih sekolah</option>'+schoolOptions()+'</select></label><p>Jika sekolah belum tersedia, hubungi administrator pusat.</p><button>Lanjutkan</button></form></section>';document.querySelector('#choose-school').onsubmit=e=>{e.preventDefault();schoolId=new FormData(e.target).get('school');form();};}
+async function saveApplication(nextStatus){if(!schoolId)throw Error('Pilih sekolah terlebih dahulu.');
  if(saving)throw Error('Penyimpanan sedang berlangsung.');saving=true;
  try{
- if(!applicationId){const row=await checked(db.from('applications').insert({user_id:currentUser.id,biodata:data}).select('id').single());applicationId=row.id;}
+ if(!applicationId){const row=await checked(db.from('applications').insert({user_id:currentUser.id,biodata:data,school_id:schoolId}).select('id').single());applicationId=row.id;}
  const bucket=db.storage.from('student-documents');
  for(const doc of DOCS){const k=doc.key;if(files[k]&&files[k]!==storedDocs[k]){await checked(bucket.upload(applicationId+'/'+k,files[k],{upsert:true,contentType:files[k].type}));storedDocs[k]=files[k];}else if(!files[k]&&storedDocs[k]){await checked(bucket.remove([applicationId+'/'+k]));delete storedDocs[k];}}
- await checked(db.from('applications').update({biodata:data,status:nextStatus}).eq('id',applicationId).select('id').single());
+ await checked(db.from('applications').update({biodata:data,status:nextStatus,school_id:schoolId}).eq('id',applicationId).select('id').single());
  }finally{saving=false;}
 }
 exitBtn.onclick=async()=>{try{await checked(db.auth.signOut());resetData();currentUser=null;landing();}catch(e){alert(e.message);}};
