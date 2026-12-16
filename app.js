@@ -18,7 +18,7 @@ let role = null;
 const urls = {};          // object URL pratinjau file
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const notice = '<p class="notice">MODE DEMO — gunakan data fiktif saja. Data dan file hanya berada di memori tab dan hilang saat halaman dimuat ulang.</p>';
+const notice = '<p class="notice">Sistem online dalam pengujian. Gunakan data fiktif sampai pengujian keamanan selesai.</p>';
 const isLocked = () => status === 'Dikirim' || status === 'Terverifikasi';
 const fmtSize = n => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 const badge = s => `<span class="badge ${s.replace(/\s/g, '-').toLowerCase()}">${esc(s)}</span>`;
@@ -143,14 +143,16 @@ function docsHtml(locked) {
 
 /* ---------------- Halaman: landing ---------------- */
 function landing() {
-  role = null; exitBtn.hidden = true;
-  app.innerHTML = `<div class="landing"><div class="hero"><span class="eyebrow">LAYANAN DIGITAL MADRASAH</span><h1>Pendaftaran<br>Biodata Siswa</h1><p>Selamat datang di portal administrasi MIS Al-Husna. Lengkapi biodata siswa dengan mudah dan terstruktur.</p><p>01 &nbsp; Masuk ke portal<br>02 &nbsp; Lengkapi biodata &amp; unggah dokumen<br>03 &nbsp; Kirim dan tunggu verifikasi</p></div>
-  <div class="auth"><span class="eyebrow" style="color:#856325">PORTAL PENDAFTAR</span><h2 style="margin-top:16px">Selamat datang</h2><p class="muted">Pilih akses untuk mencoba tampilan aplikasi.</p>${notice}
-  <button class="full" id="student">Masuk sebagai pendaftar demo</button><button class="full secondary" id="admin">Masuk sebagai admin demo</button><p class="muted">Login akun sungguhan belum aktif.</p></div></div>`;
-  document.querySelector('#student').onclick = () => { role = 'student'; exitBtn.hidden = false; step = 0; form(); };
-  document.querySelector('#admin').onclick = () => { role = 'admin'; exitBtn.hidden = false; adminHome(); };
+ role=null; exitBtn.hidden=true;
+ app.innerHTML=notice+'<section><h1>Portal MIS Al-Husna</h1><form id="login"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password" minlength="8"></label><button type="submit">Masuk</button><button type="button" id="register">Daftar akun</button><p id="authmsg" role="status"></p></form></section>';
+ const f=document.querySelector('#login');
+ f.onsubmit=async e=>{e.preventDefault(); await authAction(false,f);};
+ document.querySelector('#register').onclick=()=>{if(f.reportValidity()) authAction(true,f);};
 }
-
+async function authAction(register,f){
+ const msg=document.querySelector('#authmsg'); const buttons=f.querySelectorAll('button'); buttons.forEach(b=>b.disabled=true);
+ try{const credentials={email:f.email.value.trim(),password:f.password.value}; const result=register?await db.auth.signUp(credentials):await db.auth.signInWithPassword(credentials); if(result.error)throw result.error; if(result.data.session)await startSession(result.data.session.user);else msg.textContent='Periksa email untuk konfirmasi akun.';}catch(e){msg.textContent=e.message;}finally{buttons.forEach(b=>b.disabled=false);}
+}
 /* ---------------- Halaman: formulir pendaftar ---------------- */
 const stepHasError = i => {
   const s = SECTIONS[i];
@@ -177,7 +179,7 @@ function form() {
       <div class="actions">
         <button type="button" class="secondary" data-action="prev" ${step === 0 ? 'hidden' : ''}>Sebelumnya</button>
         <button type="button" data-action="next" ${last ? 'hidden' : ''}>Selanjutnya</button>
-        ${locked ? '' : `<button type="button" class="secondary" data-action="draft">Simpan draf demo</button>${last ? '<button type="button" data-action="send">Kirim untuk verifikasi</button>' : ''}`}
+        ${locked ? '' : `<button type="button" class="secondary" data-action="draft">Simpan draf</button>${last ? '<button type="button" data-action="send">Kirim untuk verifikasi</button>' : ''}`}
       </div>
       <p id="msg" role="status">${esc(flash)}</p></section>`;
   flash = '';
@@ -198,7 +200,7 @@ async function pickFile(key, file) {
   files[key] = file; flagged.delete(key); delete errors[key]; form();
 }
 
-function submitForm() {
+async function submitForm() {
   errors = validateAll(data, files);
   flagged.forEach(k => { if (!errors[k]) errors[k] = 'Ganti dokumen ini sesuai catatan admin.'; });
   const keys = Object.keys(errors);
@@ -209,7 +211,7 @@ function submitForm() {
     document.querySelector('.has-error')?.scrollIntoView({ block: 'center' });
     return;
   }
-  status = 'Dikirim'; adminNote = ''; flagged = new Set(); errors = {};
+  try { await saveApplication('Dikirim'); } catch(e) { flash=e.message; return form(); } status = 'Dikirim'; errors = {};
   step = 0; form(); window.scrollTo({ top: 0 });
 }
 
@@ -242,14 +244,14 @@ app.addEventListener('change', async e => {
   if (FIELD[k]?.rerender) form();
 });
 
-app.addEventListener('click', e => {
+app.addEventListener('click', async e => {
   const b = e.target.closest('button');
   if (!b) return;
   const act = b.dataset.action;
   if (b.dataset.step != null) return goStep(+b.dataset.step);
   if (act === 'prev') return goStep(step - 1);
   if (act === 'next') return goStep(step + 1);
-  if (act === 'draft') { flash = 'Draf tersimpan sementara di tab ini.'; return form(); }
+  if (act === 'draft') { try { await saveApplication(status); flash='Draf tersimpan online.'; } catch(e){flash=e.message;} return form(); }
   if (act === 'send') return submitForm();
   if (act === 'pick') return document.querySelector('#in_' + b.dataset.key).click();
   if (act === 'unpick') { delete files[b.dataset.key]; return form(); }
@@ -272,16 +274,13 @@ async function importFromInput(input) {
 }
 
 /* ---------------- Halaman: admin ---------------- */
-function adminHome() {
-  role = 'admin';
-  const r = resolveData(data), has = status !== 'Draf';
-  app.innerHTML = `${notice}<h1>Dashboard administrator</h1>
-    <div class="grid"><section><p>Biodata masuk</p><h2>${has ? 1 : 0}</h2></section><section><p>Menunggu verifikasi</p><h2>${status === 'Dikirim' ? 1 : 0}</h2></section><section><p>Terverifikasi</p><h2>${status === 'Terverifikasi' ? 1 : 0}</h2></section></div>
-    <section><h2>Daftar pendaftar</h2>${!has ? '<p>Belum ada biodata demo yang dikirim.</p>' :
-      `<div class="scroll"><table><tr><th>Nama siswa</th><th>NIS</th><th>NISN</th><th>Kelas</th><th>Status</th><th></th></tr>
-      <tr><td>${esc(r.nama)}</td><td>${esc(r.nis)}</td><td>${esc(r.nisn)}</td><td>${esc(r.kelas)}</td><td>${badge(status)}</td><td><button type="button" data-action="review">Periksa biodata</button></td></tr></table></div>`}</section>`;
+async function adminHome(){
+ role='admin'; app.innerHTML=notice+'<p>Memuat data...</p>';
+ try{const rows=await checked(db.from('applications').select('id,biodata,status').neq('status','Draf').order('created_at',{ascending:false}));
+ app.innerHTML=notice+'<h1>Dashboard administrator</h1><p>Total: '+rows.length+' | Menunggu: '+rows.filter(r=>r.status==='Dikirim').length+' | Terverifikasi: '+rows.filter(r=>r.status==='Terverifikasi').length+'</p><section><h2>Daftar pendaftar</h2>'+rows.map(r=>'<p>'+esc(r.biodata.nama)+' — '+esc(r.biodata.kelas)+' — '+esc(r.status)+' <button data-review="'+esc(r.id)+'">Periksa biodata</button></p>').join('')+'</section>';
+ app.querySelectorAll('[data-review]').forEach(b=>b.onclick=async()=>{try{await loadApplication(b.dataset.review);adminReview();}catch(e){alert(e.message);}});
+ }catch(e){app.textContent=e.message;}
 }
-
 function reviewValue(f, v) {
   if (isDateField(f)) return dateText(v) || '—';
   return String(v ?? '').trim() || '—';
@@ -301,7 +300,7 @@ function adminReview() {
     const file = files[d.key], isImg = file && /^image\//.test(file.type);
     return `<div class="doc"><h3>${esc(d.label)}</h3>
       ${isImg ? `<a href="${docUrl(d.key)}" target="_blank" rel="noopener"><img class="thumb big" src="${docUrl(d.key)}" alt="${esc(d.label)}"></a>` : `<div class="thumb pdf">PDF</div>`}
-      <p><b>${esc(file.name)}</b> · ${fmtSize(file.size)}<br><a href="${docUrl(d.key)}" target="_blank" rel="noopener">Buka dokumen</a></p>
+      <p><b>${esc(file?.name || 'Belum tersedia')}</b> · ${file ? fmtSize(file.size) : '—'}<br><a href="${docUrl(d.key)}" target="_blank" rel="noopener">Buka dokumen</a></p>
       ${editable ? `<label class="check"><input type="checkbox" data-ok="${d.key}" ${docOk[d.key] ? 'checked' : ''}><span>Dokumen sesuai dengan data</span></label>` : ''}</div>`;
   }).join('');
   app.innerHTML = `${notice}<p><button type="button" class="secondary" data-action="back">← Kembali</button></p><h1>Periksa biodata</h1><p>Status: ${badge(status)}</p>
@@ -314,7 +313,7 @@ function adminReview() {
   flash = '';
 }
 
-function adminClick(b) {
+async function adminClick(b) {
   const act = b.dataset.action;
   if (act === 'review') { docOk = {}; return adminReview(); }
   if (act === 'back') return adminHome();
@@ -322,15 +321,39 @@ function adminClick(b) {
   if (noteEl) adminNote = noteEl.value.trim(); // jangan hilang saat tampilan dimuat ulang
   if (act === 'approve') {
     if (!DOCS.every(d => docOk[d.key])) { flash = 'Centang semua dokumen yang sudah diperiksa sebelum memverifikasi.'; return adminReview(); }
-    status = 'Terverifikasi'; adminNote = ''; flagged = new Set(); return adminHome();
+    try{await checked(db.from('applications').update({status:'Terverifikasi',admin_note:'',flagged:[],doc_ok:docOk}).eq('id',applicationId).select('id').single());return adminHome();}catch(e){flash=e.message;return adminReview();}
   }
   if (act === 'fix') {
     const note = adminNote, bad = DOCS.filter(d => !docOk[d.key]).map(d => d.key);
     if (!note && !bad.length) { flash = 'Isi catatan perbaikan.'; return adminReview(); }
-    status = 'Perlu perbaikan'; adminNote = note; flagged = new Set(bad); return adminHome();
+    try{await checked(db.from('applications').update({status:'Perlu perbaikan',admin_note:note,flagged:bad,doc_ok:docOk}).eq('id',applicationId).select('id').single());return adminHome();}catch(e){flash=e.message;return adminReview();}
   }
 }
 app.addEventListener('change', e => { if (e.target.dataset.ok) docOk[e.target.dataset.ok] = e.target.checked; });
 
-exitBtn.onclick = landing;
-landing();
+const db=window.supabase.createClient('https://uompxifhnvdzzhcgeaov.supabase.co','sb_publishable_JlYinzTRletuatCTaOxQFw_IdMzNyjj');
+let currentUser=null, applicationId=null, storedDocs={}, saving=false;
+async function checked(p){const r=await p;if(r.error)throw r.error;return r.data;}
+function resetData(){Object.values(urls).forEach(u=>URL.revokeObjectURL(u.href));Object.keys(urls).forEach(k=>delete urls[k]);data={};files={};errors={};step=0;status='Draf';adminNote='';flagged=new Set();docOk={};storedDocs={};applicationId=null;}
+async function loadApplication(id){
+ resetData();const row=await checked(db.from('applications').select('*').eq('id',id).single());applicationId=row.id;data=row.biodata;status=row.status;adminNote=row.admin_note;flagged=new Set(row.flagged);docOk=row.doc_ok;
+ const bucket=db.storage.from('student-documents');const objects=await checked(bucket.list(id));
+ for(const doc of DOCS){const item=objects.find(o=>o.name===doc.key);if(!item)continue;const blob=await checked(bucket.download(id+'/'+doc.key));const ext=blob.type==='application/pdf'?'pdf':blob.type==='image/png'?'png':'jpg';files[doc.key]=new File([blob],doc.key+'.'+ext,{type:blob.type});storedDocs[doc.key]=files[doc.key];}
+}
+async function startSession(user){
+ resetData();currentUser=user;exitBtn.hidden=false;
+ const membership=await checked(db.from('admin_members').select('user_id').eq('user_id',user.id).maybeSingle());
+ if(membership)return adminHome();
+ const rows=await checked(db.from('applications').select('id').eq('user_id',user.id).order('created_at',{ascending:false}).limit(1));if(rows.length)await loadApplication(rows[0].id);form();
+}
+async function saveApplication(nextStatus){
+ if(saving)throw Error('Penyimpanan sedang berlangsung.');saving=true;
+ try{
+ if(!applicationId){const row=await checked(db.from('applications').insert({user_id:currentUser.id,biodata:data}).select('id').single());applicationId=row.id;}
+ const bucket=db.storage.from('student-documents');
+ for(const doc of DOCS){const k=doc.key;if(files[k]&&files[k]!==storedDocs[k]){await checked(bucket.upload(applicationId+'/'+k,files[k],{upsert:true,contentType:files[k].type}));storedDocs[k]=files[k];}else if(!files[k]&&storedDocs[k]){await checked(bucket.remove([applicationId+'/'+k]));delete storedDocs[k];}}
+ await checked(db.from('applications').update({biodata:data,status:nextStatus}).eq('id',applicationId).select('id').single());
+ }finally{saving=false;}
+}
+exitBtn.onclick=async()=>{try{await checked(db.auth.signOut());resetData();currentUser=null;landing();}catch(e){alert(e.message);}};
+(async()=>{try{const session=await checked(db.auth.getSession());if(session.session)await startSession(session.session.user);else landing();}catch(e){landing();document.querySelector('#authmsg').textContent=e.message;}})();
