@@ -223,7 +223,7 @@ async function pickFile(key, file) {
 
 async function submitForm() {
   errors = validateAll(data, files, classOptions(schoolId));
-  flagged.forEach(k => { if (!errors[k]) errors[k] = 'Perbaiki bagian ini sesuai catatan admin.'; });
+  flagged.forEach(k => { if (FIELD[k]) return; if (DOCS.some(d=>d.key===k) && !errors[k]) errors[k] = 'Perbaiki bagian ini sesuai catatan admin.'; });
   const keys = Object.keys(errors);
   if (keys.length) {
     const first = SECTIONS.findIndex((_, i) => stepHasError(i));
